@@ -43,6 +43,9 @@ if (testUserData) {
 registerMediaScheme();
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
+const isWindows = process.platform === 'win32';
+const isMac = process.platform === 'darwin';
+
 let settingsWindow: BrowserWindow | null = null;
 let overlayWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -125,18 +128,30 @@ function createSettingsWindow(): BrowserWindow {
   const window = new BrowserWindow({
     width: 1180,
     height: 840,
-    minWidth: 900,
-    minHeight: 620,
+    minWidth: 860,
+    minHeight: 600,
     show: false,
     backgroundColor: '#07060B',
     title: 'AFTERGLOW V2',
     autoHideMenuBar: true,
-    titleBarStyle: 'hidden',
-    titleBarOverlay: {
-      color: '#07060B',
-      symbolColor: '#A49AB8',
-      height: 38,
-    },
+    // Native title bars differ across platforms. Windows and Linux can host the
+    // traffic-light/overlay controls inside our own chrome; macOS keeps its
+    // inset traffic lights so the window still behaves like a Mac app.
+    ...(isWindows
+      ? {
+          titleBarStyle: 'hidden' as const,
+          titleBarOverlay: {
+            color: '#07060B',
+            symbolColor: '#A49AB8',
+            height: 38,
+          },
+        }
+      : isMac
+        ? {
+            titleBarStyle: 'hiddenInset' as const,
+            trafficLightPosition: { x: 18, y: 18 },
+          }
+        : { titleBarStyle: 'default' as const }),
     webPreferences: rendererPreferences(),
   });
 
@@ -411,13 +426,20 @@ function updateTray(status: AutoStatus | null): void {
 
 function createTray(): void {
   if (tray) return;
-  const iconPath = path.join(app.getAppPath(), 'assets', 'icon.png');
-  let icon = nativeImage.createFromPath(iconPath);
-  if (icon.isEmpty()) icon = nativeImage.createEmpty();
-  tray = new Tray(icon.resize({ width: 16, height: 16 }));
-  tray.setToolTip('AfterGlowV2');
-  tray.setContextMenu(buildTrayMenu(engine?.getStatus() ?? null));
-  tray.on('click', () => showSettings());
+  try {
+    const iconPath = path.join(app.getAppPath(), 'assets', 'icon.png');
+    let icon = nativeImage.createFromPath(iconPath);
+    if (icon.isEmpty()) icon = nativeImage.createEmpty();
+    tray = new Tray(icon.resize({ width: 16, height: 16 }));
+    tray.setToolTip('AfterGlowV2');
+    tray.setContextMenu(buildTrayMenu(engine?.getStatus() ?? null));
+    tray.on('click', () => showSettings());
+  } catch (error) {
+    // Some Linux desktops have no AppIndicator host. The settings window and
+    // its EXIT button remain the fallback, so the app is still usable.
+    console.warn('[afterglowv2] tray icon unavailable on this desktop', error);
+    tray = null;
+  }
 }
 
 function installDisplayMediaHandler(): void {
@@ -446,19 +468,21 @@ function installDisplayMediaHandler(): void {
 }
 
 async function start(): Promise<void> {
-  app.setAppUserModelId('com.pxjuzz.afterglowv2');
+  if (isWindows) app.setAppUserModelId('com.pxjuzz.afterglowv2');
   installMediaProtocol();
-  installDisplayMediaHandler();
+  if (isWindows) installDisplayMediaHandler();
 
-  // Loopback capture is the only permission AfterGlowV2 ever needs. The
-  // display-media handler above still pins the source to the primary screen,
-  // and the renderer stops the video track immediately.
-  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
-    callback(permission === 'display-capture');
-  });
-  session.defaultSession.setPermissionCheckHandler(
-    (_webContents, permission) => permission === 'display-capture',
-  );
+  if (isWindows) {
+    // Loopback capture is the only permission AfterGlowV2 ever needs. The
+    // display-media handler above still pins the source to the primary screen,
+    // and the renderer stops the video track immediately.
+    session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
+      callback(permission === 'display-capture');
+    });
+    session.defaultSession.setPermissionCheckHandler(
+      (_webContents, permission) => permission === 'display-capture',
+    );
+  }
 
   app.on('web-contents-created', (_event, contents) => {
     contents.on('will-attach-webview', (event) => event.preventDefault());

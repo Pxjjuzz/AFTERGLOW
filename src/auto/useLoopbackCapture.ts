@@ -35,6 +35,18 @@ export function useLoopbackCapture(enabled: boolean): LoopbackCapture {
     let context: AudioContext | null = null;
     let timer: number | null = null;
 
+    const platform = window.afterglow.app.platform;
+    if (platform !== 'win32') {
+      levelsRef.current = { ...SILENT_SPECTRUM };
+      setStatus('unavailable');
+      setError('Loopback levels are a Windows feature. The overlay will use metadata-only levels.');
+      window.afterglow.auto.reportCaptureState({
+        status: 'unavailable',
+        error: 'Loopback levels are a Windows feature.',
+      });
+      return;
+    }
+
     const report = (next: CaptureStatus, detail: string | null): void => {
       if (cancelled) return;
       setStatus(next);

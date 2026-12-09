@@ -243,6 +243,43 @@ export class SmtcMonitor implements MediaMonitor {
 }
 
 /**
+ * Platforms without System Media Transport Controls still get a fully working
+ * manual experience. Automatic mode reports a clear, recoverable state instead
+ * of spawning a helper that cannot exist.
+ */
+export class UnsupportedMediaMonitor implements MediaMonitor {
+  private readonly listeners = new Set<(message: string) => void>();
+  private started = false;
+
+  get running(): boolean {
+    return false;
+  }
+
+  onSnapshot(): () => void {
+    return () => undefined;
+  }
+
+  onError(listener: (message: string) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  start(): void {
+    if (this.started) return;
+    this.started = true;
+    const message =
+      process.platform === 'win32'
+        ? 'Windows media sessions are not available on this system. Use the MANUAL tab.'
+        : 'Automatic media-session detection is a Windows feature. The MANUAL tab works everywhere.';
+    for (const listener of this.listeners) listener(message);
+  }
+
+  stop(): void {
+    this.started = false;
+  }
+}
+
+/**
  * Test/demo monitor. It reads the same JSON shape from a file every poll so the
  * end-to-end suite can drive playback transitions without touching real audio.
  */
@@ -318,5 +355,6 @@ export class FakeMediaMonitor implements MediaMonitor {
 export function createMediaMonitor(scriptPath: string): MediaMonitor {
   const fakePath = process.env.AFTERGLOWV2_FAKE_MEDIA;
   if (fakePath) return new FakeMediaMonitor(path.resolve(fakePath));
+  if (process.platform !== 'win32') return new UnsupportedMediaMonitor();
   return new SmtcMonitor({ scriptPath });
 }
