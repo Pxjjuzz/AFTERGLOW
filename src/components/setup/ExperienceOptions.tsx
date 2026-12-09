@@ -10,7 +10,7 @@ export function ExperienceOptions({ settings, onChange }: ExperienceOptionsProps
   return (
     <details className="options group">
       <summary>
-        <span className="text-[rgba(155,107,255,0.55)]">+</span>
+        <span className="text-[rgba(167,123,255,0.55)]">+</span>
         EXPERIENCE OPTIONS
       </summary>
       <div className="option-grid">
@@ -116,7 +116,7 @@ export function ExperienceOptions({ settings, onChange }: ExperienceOptionsProps
           </span>
         </label>
       </div>
-      <p className="mt-4 text-center text-[9px] leading-relaxed tracking-[0.04em] text-[rgba(164,154,184,0.48)]">
+      <p className="mt-4 text-center text-[9px] leading-relaxed tracking-[0.04em] text-[rgba(169,159,194,0.48)]">
         Positive offset delays the lyrics. Settings and both files return when you press Escape.
       </p>
     </details>

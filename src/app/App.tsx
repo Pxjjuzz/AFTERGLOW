@@ -18,7 +18,7 @@ export function App() {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [service, setService] = useState<AudioService | null>(null);
   const [session, setSession] = useState<ExperienceSession | null>(null);
-  const [version, setVersion] = useState('1.0');
+  const [version, setVersion] = useState('2.0.0');
 
   const phase = useAppStore((state) => state.phase);
   const audioFile = useAppStore((state) => state.audioFile);
@@ -336,7 +336,7 @@ export function App() {
 
       const fullscreen = await window.afterglow.experience.enter();
       if (!fullscreen.ok) {
-        throw new Error(fullscreen.error ?? 'Windows did not enter fullscreen.');
+        throw new Error(fullscreen.error ?? 'The window did not enter fullscreen.');
       }
 
       setSession({

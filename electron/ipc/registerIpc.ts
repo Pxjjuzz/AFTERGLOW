@@ -191,7 +191,7 @@ export function registerIpc(context: IpcContext): void {
     return {
       ok: fullscreen,
       fullscreen,
-      error: fullscreen ? undefined : 'Windows did not enter fullscreen. Try again.',
+      error: fullscreen ? undefined : 'The window did not enter fullscreen. Try again.',
     };
   });
 

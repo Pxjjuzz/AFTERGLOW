@@ -15,7 +15,7 @@ function AudioGlyph() {
     <svg width="19" height="19" viewBox="0 0 20 20" fill="none" aria-hidden="true">
       <path
         d="M3 10h1.4M6 7.2v5.6M8.8 4.4v11.2M11.6 7.8v4.4M14.4 5.8v8.4M17 9v2"
-        stroke="rgba(220,203,255,0.7)"
+        stroke="rgba(232,221,255,0.7)"
         strokeWidth="1"
         strokeLinecap="round"
       />
@@ -28,11 +28,11 @@ function LyricsGlyph() {
     <svg width="19" height="19" viewBox="0 0 20 20" fill="none" aria-hidden="true">
       <path
         d="M4.2 5.6h11.6M4.2 10h8.8M4.2 14.4h6"
-        stroke="rgba(220,203,255,0.7)"
+        stroke="rgba(232,221,255,0.7)"
         strokeWidth="1"
         strokeLinecap="round"
       />
-      <circle cx="15.6" cy="13.9" r="1.4" stroke="rgba(155,107,255,0.7)" strokeWidth="0.8" />
+      <circle cx="15.6" cy="13.9" r="1.4" stroke="rgba(167,123,255,0.7)" strokeWidth="0.8" />
     </svg>
   );
 }
@@ -93,17 +93,17 @@ export function DropZone({ kind, file, statusText, error, onPick, onFile }: Drop
           <span className="dropzone-status" data-error={Boolean(error)}>
             {error ? (
               <>
-                <span className="h-1 w-1 rounded-full bg-[#e58b9a]" />
+                <span className="h-1 w-1 rounded-full bg-[#ef9aa8]" />
                 CHECK FILE
               </>
             ) : file ? (
               <>
-                <span className="h-1 w-1 rounded-full bg-[#DCCBFF] shadow-[0_0_6px_rgba(220,203,255,0.8)]" />
+                <span className="h-1 w-1 rounded-full bg-[#E8DDFF] shadow-[0_0_6px_rgba(232,221,255,0.8)]" />
                 READY
               </>
             ) : (
               <>
-                <span className="h-1 w-1 rounded-full bg-[rgba(164,154,184,0.4)]" />
+                <span className="h-1 w-1 rounded-full bg-[rgba(169,159,194,0.4)]" />
                 WAITING
               </>
             )}
@@ -116,7 +116,7 @@ export function DropZone({ kind, file, statusText, error, onPick, onFile }: Drop
               <span className="dropzone-filename" title={file.path}>
                 {file.name}
               </span>
-              <span className="mt-1.5 block text-[10px] tracking-[0.02em] text-[rgba(164,154,184,0.62)]">
+              <span className="mt-1.5 block text-[10px] tracking-[0.02em] text-[rgba(169,159,194,0.62)]">
                 {statusText ?? file.extension.replace('.', '').toUpperCase()}
               </span>
             </>
@@ -126,10 +126,10 @@ export function DropZone({ kind, file, statusText, error, onPick, onFile }: Drop
         </span>
 
         <span className="flex w-full items-end justify-between gap-3">
-          <span className="text-[8px] font-semibold tracking-[0.18em] text-[rgba(164,154,184,0.45)]">
+          <span className="text-[8px] font-semibold tracking-[0.18em] text-[rgba(169,159,194,0.45)]">
             {formats}
           </span>
-          <span className="text-[9px] tracking-[0.04em] text-[rgba(220,203,255,0.4)] transition-colors group-hover:text-[rgba(220,203,255,0.75)]">
+          <span className="text-[9px] tracking-[0.04em] text-[rgba(232,221,255,0.4)] transition-colors group-hover:text-[rgba(232,221,255,0.75)]">
             {file ? 'CLICK TO REPLACE' : 'BROWSE OR DROP'}
           </span>
         </span>
