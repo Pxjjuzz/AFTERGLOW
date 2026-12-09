@@ -11,7 +11,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Optional global toggle shortcut, kept off by default.
 - Multi-device and device-switch coverage for loopback capture.
-- End-to-end verification of the Squirrel installer wizard.
+- Code signing so SmartScreen stops warning on first launch.
+
+## [2.1.1] - 2026-12-09
+
+### Changed
+
+- Windows builds now ship a real NSIS installer instead of the Squirrel
+  launcher: a setup wizard, per-user install under Local AppData, Start Menu and
+  desktop shortcuts, an Installed apps entry with publisher and version, and a
+  dedicated uninstaller.
+- Running a newer setup executable upgrades the existing install in place and
+  keeps settings and lyrics cache.
+- The installer removes a previous Squirrel-based AfterGlowV2 install first, so
+  only one copy stays listed.
 
 ## [2.1.0] - 2026-12-09
 

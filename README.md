@@ -23,11 +23,16 @@ settings.
 Grab the latest build from
 [Releases](https://github.com/Pxjjuzz/AFTERGLOW/releases/latest):
 
-- `AfterGlowV2-2.1.0.Setup.exe` — per-user installer, no admin rights needed.
-- `AfterGlowV2-win32-x64-2.1.0.zip` — portable, extract and run
+- `AfterGlowV2-2.1.1-Setup.exe` — per-user installer, no admin rights needed.
+- `AfterGlowV2-win32-x64-2.1.1.zip` — portable, extract and run
   `afterglowv2.exe`.
 
 The build is unsigned, so Windows SmartScreen may warn on first launch.
+
+The installer registers AfterGlowV2 in Windows **Installed apps**, adds Start
+Menu and desktop shortcuts, and ships its own uninstaller. To update, run the
+newer setup executable; it replaces the previous version and keeps your
+settings.
 
 ---
 
@@ -57,15 +62,16 @@ Packaged build:
 npm run make
 ```
 
-Artifacts depend on the host: Squirrel produces the Windows installer, and the
-ZIP maker produces a portable archive for Windows, macOS, and Linux. On Windows:
+Artifacts depend on the host. On Windows `npm run make` builds the NSIS
+installer with electron-builder; on other platforms it builds the portable Forge
+ZIP:
 
 - Installer:
-  `out\make\squirrel.windows\x64\AfterGlowV2-2.1.0 Setup.exe`
+  `dist\AfterGlowV2-2.1.1-Setup.exe`
 - Portable unpacked app:
   `out\AfterGlowV2-win32-x64\afterglowv2.exe`
-- ZIP:
-  `out\make\zip\win32\x64\AfterGlowV2-win32-x64-2.1.0.zip`
+- ZIP (`npm run make:zip`):
+  `out\make\zip\win32\x64\AfterGlowV2-win32-x64-2.1.1.zip`
 
 Launch with `--hidden` (or `AFTERGLOWV2_START_HIDDEN=1`) to start directly in
 the tray without showing the settings window.

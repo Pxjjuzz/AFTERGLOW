@@ -1,7 +1,7 @@
 {
   "name": "afterglowv2",
   "productName": "AfterGlowV2",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Automatic ambient constellation lyrics for whatever is playing on Windows. A sibling of AFTERGLOW.",
   "author": "AFTERGLOW",
   "license": "MIT",
@@ -13,8 +13,9 @@
     "start": "electron-forge start",
     "build": "electron-forge package",
     "package": "electron-forge package",
-    "make": "electron-forge make",
-    "publish": "electron-forge publish",
+    "make": "node scripts/make.mjs",
+    "make:zip": "electron-forge make",
+    "make:installer": "npm run package && electron-builder --prepackaged out/AfterGlowV2-win32-x64 --config electron-builder.yml",
     "lint": "tsc --noEmit && eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -35,7 +36,6 @@
   },
   "devDependencies": {
     "@electron-forge/cli": "^8.0.1",
-    "@electron-forge/maker-squirrel": "^8.0.1",
     "@electron-forge/maker-zip": "^8.0.1",
     "@electron-forge/plugin-fuses": "^8.0.1",
     "@electron-forge/plugin-vite": "^8.0.1",
@@ -48,6 +48,7 @@
     "@vitejs/plugin-react": "^6.2.1",
     "autoprefixer": "^10.4.21",
     "electron": "^45.2.1",
+    "electron-builder": "^26.18.0",
     "eslint": "^9.39.1",
     "eslint-plugin-react-hooks": "^7.0.1",
     "postcss": "^8.5.6",
@@ -56,8 +57,5 @@
     "typescript-eslint": "^8.46.0",
     "vite": "^8.3.5",
     "vitest": "^5.1.0"
-  },
-  "allowScripts": {
-    "electron-winstaller@5.4.4": true
   }
 }

@@ -1,0 +1,31 @@
+appId: com.pxjuzz.afterglowv2
+productName: AfterGlowV2
+copyright: Copyright © 2026 AFTERGLOW
+
+directories:
+  output: dist
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: assets/icon.ico
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: AfterGlowV2
+  uninstallDisplayName: AfterGlowV2
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true
+  artifactName: AfterGlowV2-${version}-Setup.${ext}
+  installerIcon: assets/icon.ico
+  uninstallerIcon: assets/icon.ico
+  installerHeaderIcon: assets/icon.ico
+  differentialPackage: false
+  include: installer/migrate-squirrel.nsh

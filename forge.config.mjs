@@ -1,7 +1,6 @@
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
 import { VitePlugin } from '@electron-forge/plugin-vite';
 import { FuseV1Options, FuseVersion } from '@electron/fuses';
-import MakerSquirrel from '@electron-forge/maker-squirrel';
 import MakerZIP from '@electron-forge/maker-zip';
 
 /** @type {import('@electron-forge/shared-types').ForgeConfig} */
@@ -21,12 +20,8 @@ export default {
   },
   rebuildConfig: {},
   makers: [
-    new MakerSquirrel({
-      name: 'afterglowv2',
-      authors: 'AFTERGLOW',
-      description: 'Automatic ambient constellation lyrics for Windows.',
-      setupIcon: './assets/icon.ico',
-    }),
+    // Portable archive for every platform. The Windows installer is built by
+    // electron-builder (NSIS) from the packaged app; see scripts/make.mjs.
     new MakerZIP({}, ['win32', 'darwin', 'linux']),
   ],
   plugins: [

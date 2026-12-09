@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_SETTINGS,
   type AppSettings,
@@ -18,7 +18,7 @@ export function App() {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [service, setService] = useState<AudioService | null>(null);
   const [session, setSession] = useState<ExperienceSession | null>(null);
-  const [version, setVersion] = useState('2.1.0');
+  const [version, setVersion] = useState('2.1.1');
 
   const phase = useAppStore((state) => state.phase);
   const audioFile = useAppStore((state) => state.audioFile);
