@@ -62,10 +62,12 @@ export function SetupScreen(props: SetupScreenProps) {
       <div className="titlebar-drag" />
       <div className="setup-shell">
         <div className="mx-auto flex min-h-full w-full max-w-[800px] flex-col px-6 pb-9 pt-[74px] sm:px-8 sm:pt-[86px]">
-          <header className="flex flex-col items-center text-center">
+          <header className="setup-header flex flex-col items-center text-center">
+            <span className="setup-halo" aria-hidden="true" />
             <ConstellationMark />
             <h1 className="wordmark mt-5">AFTERGLOW</h1>
             <p className="tagline mt-3.5">Every song creates its own universe.</p>
+            <span className="setup-chip">LOCAL · OFFLINE · FULLSCREEN</span>
           </header>
 
           <main className="mt-11 w-full self-center sm:mt-12">
