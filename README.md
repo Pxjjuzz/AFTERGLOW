@@ -26,7 +26,6 @@ settings.
 - A media player that exposes Windows System Media Transport Controls (SMTC):
   Spotify, Apple Music, foobar2000 with a media-session component, MusicBee,
   VLC (recent versions), Windows Media Player, browsers playing media, etc.
-- PowerShell 5.1 (included with Windows) for the WinRT media-session bridge.
 - Network access only when **Look up timestamped lyrics on LRCLIB** is enabled.
 
 ## Run
