@@ -27,7 +27,7 @@ export default {
       description: 'Automatic ambient constellation lyrics for Windows.',
       setupIcon: './assets/icon.ico',
     }),
-    new MakerZIP({}, ['win32']),
+    new MakerZIP({}, ['win32', 'darwin', 'linux']),
   ],
   plugins: [
     new VitePlugin({

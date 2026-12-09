@@ -40,7 +40,9 @@ function errorText(error: unknown): string {
 }
 
 export function SettingsApp() {
-  const [tab, setTab] = useState<Tab>('auto');
+  const platform = window.afterglow.app.platform;
+  const isWindows = platform === 'win32';
+  const [tab, setTab] = useState<Tab>(isWindows ? 'auto' : 'manual');
   const [status, setStatus] = useState<AutoStatus | null>(null);
   const [version, setVersion] = useState('2.0.0');
   const [notice, setNotice] = useState<string | null>(null);
@@ -171,10 +173,18 @@ export function SettingsApp() {
           <span
             className="status-dot"
             data-state={
-              !status ? 'off' : status.monitoring ? (status.currentTrack ? 'live' : 'idle') : 'off'
+              !isWindows
+                ? 'off'
+                : !status
+                  ? 'off'
+                  : status.monitoring
+                    ? status.currentTrack
+                      ? 'live'
+                      : 'idle'
+                    : 'off'
             }
           />
-          {status?.monitoring ? 'LISTENING' : 'STOPPED'}
+          {isWindows ? (status?.monitoring ? 'LISTENING' : 'STOPPED') : 'MANUAL ONLY'}
         </div>
       </header>
 
@@ -201,22 +211,38 @@ export function SettingsApp() {
                   className="auto-button"
                   data-variant="primary"
                   data-testid="auto-toggle-monitoring"
-                  disabled={busy}
+                  disabled={busy || !isWindows}
                   onClick={toggleMonitoring}
                 >
-                  {status?.monitoring ? 'STOP AUTOMATIC MODE' : 'START AUTOMATIC MODE'}
+                  {!isWindows
+                    ? 'AUTOMATIC MODE REQUIRES WINDOWS'
+                    : status?.monitoring
+                      ? 'STOP AUTOMATIC MODE'
+                      : 'START AUTOMATIC MODE'}
                 </button>
                 <button
                   type="button"
                   className="auto-button"
                   data-testid="auto-refresh"
-                  disabled={busy}
+                  disabled={busy || !isWindows}
                   onClick={refresh}
                 >
                   REFRESH PLAYERS
                 </button>
               </div>
             </section>
+
+            {!isWindows ? (
+              <div className="compat-banner" role="status" data-testid="platform-notice">
+                <span className="compat-banner__dot" aria-hidden="true" />
+                <div>
+                  <strong>Automatic mode is Windows-only.</strong> It listens to Windows
+                  System Media Transport Controls (SMTC). On macOS and Linux the full manual
+                  experience still works offline: open the MANUAL tab, choose an audio file
+                  and its .lrc lyrics.
+                </div>
+              </div>
+            ) : null}
 
             {!status ? (
               <div className="settings-card settings-loading">
