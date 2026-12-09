@@ -22,29 +22,32 @@ settings.
 
 ## Requirements
 
-- Windows 10 or Windows 11, x64.
-- A media player that exposes Windows System Media Transport Controls (SMTC):
-  Spotify, Apple Music, foobar2000 with a media-session component, MusicBee,
-  VLC (recent versions), Windows Media Player, browsers playing media, etc.
+- **Automatic mode:** Windows 10 or Windows 11, x64. It needs a media player
+  that exposes Windows System Media Transport Controls (SMTC): Spotify, Apple
+  Music, foobar2000 with a media-session component, MusicBee, VLC (recent
+  versions), Windows Media Player, browsers playing media, etc. PowerShell 5.1
+  (included with Windows) provides the WinRT media-session bridge.
+- **Manual mode:** Windows, macOS, or Linux. Choose a local audio file and its
+  `.lrc` file; no system integration is required.
 - Network access only when **Look up timestamped lyrics on LRCLIB** is enabled.
 
 ## Run
 
 Development:
 
-```powershell
-cd C:\Users\PRAJWAL\OneDrive\Desktop\AfterGlowV2
+```sh
 npm install
 npm run dev
 ```
 
 Packaged build:
 
-```powershell
+```sh
 npm run make
 ```
 
-Artifacts:
+Artifacts depend on the host: Squirrel produces the Windows installer, and the
+ZIP maker produces a portable archive for Windows, macOS, and Linux. On Windows:
 
 - Installer:
   `out\make\squirrel.windows\x64\AfterGlowV2-2.0.0 Setup.exe`
@@ -74,8 +77,11 @@ The overlay never controls the player. It only observes.
 
 The **MANUAL** tab is the original AFTERGLOW flow: choose a local audio file and
 an `.lrc` file, then enter the fullscreen experience. This works completely
-offline and reuses the original `App`, `Experience`, `AudioService`, renderer,
-and keyboard handling.
+offline on Windows, macOS, and Linux, and reuses the original `App`,
+`Experience`, `AudioService`, renderer, and keyboard handling.
+
+Automatic mode is Windows-only by design. On other platforms the settings window
+opens on the MANUAL tab and explains why automatic mode is unavailable.
 
 ## Controls
 
@@ -178,10 +184,11 @@ lookups in a managed environment.
 
 ## Limitations
 
-- **System-wide loopback, not per-process capture.** Chromium/Electron exposes
-  WASAPI loopback for the selected screen, not a single process. The overlay
-  therefore reacts to the overall system mix. If capture fails, the app falls
-  back to metadata-only levels and keeps working.
+- **System-wide loopback, not per-process capture.** On Windows,
+  Chromium/Electron exposes WASAPI loopback for the selected screen, not a
+  single process. The overlay therefore reacts to the overall system mix. If
+  capture fails, the app falls back to metadata-only levels and keeps working.
+  Loopback capture is unavailable on macOS and Linux.
 - **No audio fingerprinting.** Matching relies on SMTC title/artist/album/
   duration. If a player exposes poor metadata, the lookup may miss.
 - **Position comes from SMTC metadata.** It is extrapolated between samples, not
@@ -234,8 +241,8 @@ The v1.0.1 source is preserved in this repository's history:
 
 A local sibling checkout can still be launched independently with:
 
-```powershell
-cd C:\Users\PRAJWAL\OneDrive\Desktop\afterglow
+```sh
+cd afterglow
 npm run dev
 ```
 
