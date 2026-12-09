@@ -1,7 +1,7 @@
 {
   "name": "afterglowv2",
   "productName": "AfterGlowV2",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Automatic ambient constellation lyrics for whatever is playing on Windows. A sibling of AFTERGLOW.",
   "author": "AFTERGLOW",
   "license": "MIT",
@@ -56,5 +56,8 @@
     "typescript-eslint": "^8.46.0",
     "vite": "^8.3.5",
     "vitest": "^5.1.0"
+  },
+  "allowScripts": {
+    "electron-winstaller@5.4.4": true
   }
 }

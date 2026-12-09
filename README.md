@@ -50,11 +50,11 @@ Artifacts depend on the host: Squirrel produces the Windows installer, and the
 ZIP maker produces a portable archive for Windows, macOS, and Linux. On Windows:
 
 - Installer:
-  `out\make\squirrel.windows\x64\AfterGlowV2-2.0.0 Setup.exe`
+  `out\make\squirrel.windows\x64\AfterGlowV2-2.1.0 Setup.exe`
 - Portable unpacked app:
   `out\AfterGlowV2-win32-x64\afterglowv2.exe`
 - ZIP:
-  `out\make\zip\win32\x64\AfterGlowV2-win32-x64-2.0.0.zip`
+  `out\make\zip\win32\x64\AfterGlowV2-win32-x64-2.1.0.zip`
 
 Launch with `--hidden` (or `AFTERGLOWV2_START_HIDDEN=1`) to start directly in
 the tray without showing the settings window.

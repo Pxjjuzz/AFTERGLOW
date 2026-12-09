@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Planned
+
+- Optional global toggle shortcut, kept off by default.
+- Multi-device and device-switch coverage for loopback capture.
+- End-to-end verification of the Squirrel installer wizard.
+
+## [2.1.0] - 2026-12-09
+
 ### Added
 
 - Cross-platform packaging (ZIP on macOS and Linux) and platform-aware window
@@ -31,12 +39,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   hitch instead of staying degraded for the session.
 - Settings scrolling: stable gutter and themed scrollbar so the layout no
   longer shifts as content grows.
-
-### Planned
-
-- Optional global toggle shortcut, kept off by default.
-- Multi-device and device-switch coverage for loopback capture.
-- End-to-end verification of the Squirrel installer wizard.
 
 ## [2.0.0] - 2026-11-04
 
