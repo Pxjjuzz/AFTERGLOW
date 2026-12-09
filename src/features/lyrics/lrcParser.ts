@@ -1,5 +1,7 @@
 /** Standard LRC plus optional enhanced word timestamps (`<mm:ss.xx>`). */
 
+import { chunkCjkRun, isCjkText, splitTextRuns } from './text';
+
 export interface LrcMetadata {
   title?: string;
   artist?: string;
@@ -72,7 +74,22 @@ function normalizeText(value: string): string {
 }
 
 export function splitWords(text: string): string[] {
-  return text.split(/\s+/).filter(Boolean);
+  const words: string[] = [];
+  for (const token of text.split(/\s+/)) {
+    if (!token) continue;
+    if (!isCjkText(token)) {
+      words.push(token);
+      continue;
+    }
+    // Chinese, Japanese and Korean lyrics are written without spaces. Chunk
+    // long runs into pairs so a line still becomes a constellation rather than
+    // one enormous node.
+    for (const run of splitTextRuns(token)) {
+      if (isCjkText(run)) words.push(...chunkCjkRun(run));
+      else words.push(run);
+    }
+  }
+  return words;
 }
 
 interface WordSegment {

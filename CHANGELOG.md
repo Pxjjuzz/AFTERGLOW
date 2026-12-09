@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Cross-platform packaging (ZIP on macOS and Linux) and platform-aware window
+  chrome.
+- Readable CJK lyric layout: unspaced Chinese, Japanese and Korean lines are
+  chunked into constellation-sized words.
+- In-app notice explaining that automatic mode requires Windows.
+
+### Changed
+
+- Automatic mode now degrades gracefully off Windows instead of spawning a
+  helper that cannot exist; SMTC, loopback capture, display-media permissions,
+  the app id and the tray icon are all platform-guarded.
+- Refreshed setup, settings and overlay design: layered violet backgrounds,
+  gradient wordmarks, glass cards, rounded controls, an animated switch, and a
+  richer fullscreen vignette.
+- Lyric typography: weighted font stack with CJK fallbacks, optical tracking,
+  800-weight measurement for stable word bounds, a higher type floor, and
+  size-aware padding between words.
+
 ### Planned
 
 - Optional global toggle shortcut, kept off by default.

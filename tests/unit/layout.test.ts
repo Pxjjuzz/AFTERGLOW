@@ -77,6 +77,23 @@ describe('createComposition', () => {
     expect(overlappingPairs).toBe(0);
   });
 
+  it('lays out unspaced CJK words inside the safe area', () => {
+    const cjk = ['我们', '都在', '寻找', '光明', '的', '方向'];
+    const composition = createComposition({
+      words: cjk,
+      lineIndex: 0,
+      width: 1440,
+      height: 900,
+      style: 'constellation',
+    });
+    expect(composition.nodes).toHaveLength(cjk.length);
+    for (const node of composition.nodes) {
+      expect(node.fontSize).toBeGreaterThan(12);
+      expect(node.x).toBeGreaterThanOrEqual(32 + node.width / 2 - 0.001);
+      expect(node.x).toBeLessThanOrEqual(1440 - 32 - node.width / 2 + 0.001);
+    }
+  });
+
   it('stays stable and bounded after resizing', () => {
     const wide = createComposition({ words, lineIndex: 4, width: 1920, height: 1080, style: 'starfield' });
     const narrow = createComposition({ words, lineIndex: 4, width: 900, height: 620, style: 'starfield' });
