@@ -4,6 +4,7 @@ import { SILENT_SPECTRUM, type SpectrumLevels } from '@/lib/spectrum';
 import type { LyricTimeline, TimedLine, TimelineFrame, TimedWord } from '@/features/lyrics/timeline';
 import { createComposition, mulberry32, type Composition, type LayoutNode } from './layout';
 import { getCanvasMetrics } from './canvasMetrics';
+import { isCjkText } from '@/features/lyrics/text';
 
 export interface PlaybackSample {
   time: number;
@@ -77,9 +78,9 @@ interface WordHandoff {
 
 const STAGE_TINT = '139, 92, 255';
 const EDGE_CORE = '205, 184, 255';
-const UPCOMING_RGB = [126, 117, 150] as const;
-const SETTLED_RGB = [178, 168, 198] as const;
-const INK_RGB = [255, 255, 255] as const;
+const UPCOMING_RGB = [120, 111, 147] as const;
+const SETTLED_RGB = [186, 175, 213] as const;
+const INK_RGB = [255, 253, 255] as const;
 
 function clamp(value: number, min = 0, max = 1): number {
   return Math.min(max, Math.max(min, value));
@@ -175,13 +176,20 @@ function makeSparkSprite(): HTMLCanvasElement {
 }
 
 function wordFont(fontSize: number, weight = 700): string {
-  return `${weight} ${fontSize}px "Inter", "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif`;
+  return `${weight} ${fontSize}px "Inter", "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", "Noto Sans", "Noto Sans CJK SC", "Microsoft YaHei", "Hiragino Sans", system-ui, sans-serif`;
 }
 
-function setWordTracking(context: CanvasRenderingContext2D, fontSize: number): void {
+function setWordTracking(
+  context: CanvasRenderingContext2D,
+  fontSize: number,
+  text: string,
+): void {
   const target = context as CanvasRenderingContext2D & { letterSpacing?: string };
   if ('letterSpacing' in target) {
-    target.letterSpacing = `${(-fontSize * 0.02).toFixed(2)}px`;
+    // CJK glyphs are already square and tightly set; negative tracking makes
+    // them collide. Latin words get a hair of optical tightening instead.
+    const tracking = isCjkText(text) ? 0 : -fontSize * 0.02;
+    target.letterSpacing = `${tracking.toFixed(2)}px`;
   }
 }
 
@@ -416,8 +424,10 @@ export class ConstellationRenderer {
       height: this.height,
       style: this.config.style,
       measureText: (text, fontSize) => {
-        this.context.font = wordFont(fontSize, 700);
-        setWordTracking(this.context, fontSize);
+        // Measure at the heaviest weight used while drawing, so the boldest
+        // reveal frame can never outgrow its reserved space.
+        this.context.font = wordFont(fontSize, 800);
+        setWordTracking(this.context, fontSize, text);
         return this.context.measureText(text).width;
       },
     });
@@ -1183,7 +1193,7 @@ export class ConstellationRenderer {
     if (node.rotation !== 0) context.rotate((node.rotation * Math.PI) / 180);
     if (pulse !== 1) context.scale(pulse, pulse);
     context.font = wordFont(fontSize, eased > 0.8 ? 800 : eased > 0.34 ? 700 : 600);
-    setWordTracking(context, fontSize);
+    setWordTracking(context, fontSize, node.text);
     context.textAlign = 'center';
     context.textBaseline = 'alphabetic';
     context.globalAlpha = textAlpha;

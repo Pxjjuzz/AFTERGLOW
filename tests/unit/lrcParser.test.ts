@@ -96,4 +96,18 @@ describe('parseLrc', () => {
   it('splits words without empty tokens', () => {
     expect(splitWords('  one   two\tthree\n')).toEqual(['one', 'two', 'three']);
   });
+
+  it('chunks unspaced CJK lyrics into constellation-sized words', () => {
+    expect(splitWords('我们都在寻找光明')).toEqual(['我们', '都在', '寻找', '光明']);
+    expect(splitWords('Hello 世界')).toEqual(['Hello', '世界']);
+    expect(splitWords('你，我')).toEqual(['你，', '我']);
+  });
+
+  it('keeps CJK lyric text intact while chunking its words', () => {
+    const result = parseLrc('[00:01.00]我们都在寻找光明');
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.lyrics.lines[0]?.text).toBe('我们都在寻找光明');
+    expect(result.lyrics.lines[0]?.words).toEqual(['我们', '都在', '寻找', '光明']);
+  });
 });

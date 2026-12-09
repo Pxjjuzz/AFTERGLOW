@@ -1,4 +1,5 @@
 import type { ConstellationStyle } from '@shared/ipc';
+import { visualLength } from '../lyrics/text';
 
 export type { ConstellationStyle };
 
@@ -86,6 +87,11 @@ function clamp(value: number, min = 0, max = 1): number {
   return Math.min(max, Math.max(min, value));
 }
 
+/** Breathing room around a word, so large type never touches its neighbour. */
+function wordPadding(fontSize: number): number {
+  return Math.max(6, fontSize * 0.14);
+}
+
 function overlaps(
   a: { x: number; y: number; width: number; fontSize: number },
   b: { x: number; y: number; width: number; fontSize: number },
@@ -99,12 +105,14 @@ function overlaps(
 /**
  * The reference frame gives longer words much larger type. This is the core
  * of the silhouette: "somebody" becomes a planet while "me" stays a speck.
+ * CJK chunks are weighted as if they were roughly twice as long, and the floor
+ * is kept high enough that short words never disappear into the starfield.
  */
 function wordScale(word: string): number {
-  const length = [...word].length;
-  if (length <= 2) return 0.12;
+  const length = visualLength(word);
+  if (length <= 2) return 0.16;
   const normalized = clamp((length - 2) / 6.5);
-  return 0.12 + 0.88 * Math.pow(normalized, 1.35);
+  return 0.16 + 0.84 * Math.pow(normalized, 1.25);
 }
 
 function densityFor(wordCount: number): number {
@@ -310,14 +318,15 @@ export function createComposition(request: CompositionRequest): Composition {
     32,
     clamp(Math.min(safeWidth, safeHeight) * 0.118, 42, 152) * density,
   );
-  const minFont = Math.max(12, maxFont * 0.18);
+  const minFont = Math.max(12, maxFont * 0.2);
 
   const fontSizes = words.map((word) => {
     const size = minFont + (maxFont - minFont) * wordScale(word);
     return Math.round(size * 10) / 10;
   });
   const widths = words.map(
-    (word, index) => measureText(word, fontSizes[index] ?? minFont) + 8,
+    (word, index) =>
+      measureText(word, fontSizes[index] ?? minFont) + wordPadding(fontSizes[index] ?? minFont),
   );
 
   // A single enormous word must still fit the safe area.
@@ -328,7 +337,9 @@ export function createComposition(request: CompositionRequest): Composition {
     const scale = (availableWordWidth * 0.9) / widest;
     for (let index = 0; index < fontSizes.length; index += 1) {
       fontSizes[index] = Math.max(11, (fontSizes[index] ?? minFont) * scale);
-      widths[index] = measureText(words[index] ?? '', fontSizes[index] ?? minFont) + 8;
+      widths[index] =
+        measureText(words[index] ?? '', fontSizes[index] ?? minFont) +
+        wordPadding(fontSizes[index] ?? minFont);
     }
   }
 
