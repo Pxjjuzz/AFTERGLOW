@@ -18,6 +18,17 @@ The original AFTERGLOW project is untouched and can still be launched on its
 own. AfterGlowV2 uses its own executable, app id, user-data folder, caches, and
 settings.
 
+## Download
+
+Grab the latest build from
+[Releases](https://github.com/Pxjjuzz/AFTERGLOW/releases/latest):
+
+- `AfterGlowV2-2.1.0.Setup.exe` — per-user installer, no admin rights needed.
+- `AfterGlowV2-win32-x64-2.1.0.zip` — portable, extract and run
+  `afterglowv2.exe`.
+
+The build is unsigned, so Windows SmartScreen may warn on first launch.
+
 ---
 
 ## Requirements
