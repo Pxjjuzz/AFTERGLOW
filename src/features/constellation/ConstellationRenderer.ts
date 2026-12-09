@@ -249,6 +249,24 @@ export class ConstellationRenderer {
   private readonly onResize = (): void => {
     this.resizeCanvas();
   };
+  private readonly onVisibilityChange = (): void => {
+    if (this.disposed) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      if (this.rafId !== null) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+      return;
+    }
+    this.schedule();
+  };
+
+  private schedule(): void {
+    if (!this.running || this.disposed || this.rafId !== null) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    this.lastDrawAt = 0;
+    this.rafId = requestAnimationFrame(this.tick);
+  }
 
   constructor(config: RendererConfig) {
     this.config = config;
@@ -263,6 +281,7 @@ export class ConstellationRenderer {
     this.resizeObserver.observe(this.canvas);
     window.addEventListener('resize', this.onResize);
     window.addEventListener('pointermove', this.onPointerMove, { passive: true });
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
     if (typeof document !== 'undefined' && document.fonts) {
       void document.fonts.ready.then(() => {
         if (this.disposed) return;
@@ -561,8 +580,7 @@ export class ConstellationRenderer {
     this.startIntro();
     if (this.running) return;
     this.running = true;
-    this.lastDrawAt = 0;
-    this.rafId = requestAnimationFrame(this.tick);
+    this.schedule();
   }
 
   stop(): void {
@@ -581,6 +599,8 @@ export class ConstellationRenderer {
       this.start();
       return;
     }
+    // Snapshots arrive on every state change, so only freeze once.
+    if (this.paused) return;
     // Freeze the lyric frame, but keep the ambient edge light breathing at a
     // low cadence. A paused universe should still feel alive.
     gsap.killTweensOf(this.transition);
@@ -599,8 +619,7 @@ export class ConstellationRenderer {
     this.paused = true;
     if (!this.running) {
       this.running = true;
-      this.lastDrawAt = 0;
-      this.rafId = requestAnimationFrame(this.tick);
+      this.schedule();
     }
   }
 
@@ -626,7 +645,11 @@ export class ConstellationRenderer {
   }
 
   private readonly tick = (now: number): void => {
+    this.rafId = null;
     if (!this.running || this.disposed) return;
+    // A hidden window keeps the state but stops burning frames; the
+    // visibility listener restarts the loop on return.
+    if (typeof document !== 'undefined' && document.hidden) return;
     if (!this.paused) this.trackCadence(now);
     const interval = this.paused ? 1000 / 24 : this.minFrameInterval;
     if (interval > 0 && this.lastDrawAt > 0 && now - this.lastDrawAt < interval) {
@@ -1226,14 +1249,26 @@ export class ConstellationRenderer {
     this.lastQualityCheck = now;
     if (average > 38) this.setQuality(2);
     else if (average > 28) this.setQuality(1);
+    else if (average < 18 && this.quality > 0) {
+      // Recover slowly after a temporary hitch (alt-tab, first paint) instead
+      // of leaving the rest of the session permanently degraded.
+      this.calmWindows += 1;
+      if (this.calmWindows >= 3) {
+        this.calmWindows = 0;
+        this.setQuality(this.quality - 1);
+      }
+    } else {
+      this.calmWindows = 0;
+    }
   }
 
   private lastTickTime = 0;
   private cadenceSum = 0;
   private cadenceCount = 0;
+  private calmWindows = 0;
 
   private setQuality(level: number): void {
-    if (level <= this.quality) return;
+    if (level < 0 || level === this.quality) return;
     this.quality = level;
     this.minFrameInterval = level >= 2 ? 32 : 0;
     this.buildAmbientField();
@@ -1250,6 +1285,7 @@ export class ConstellationRenderer {
     this.resizeObserver = null;
     window.removeEventListener('resize', this.onResize);
     window.removeEventListener('pointermove', this.onPointerMove);
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.currentComposition = null;
     this.previousComposition = null;
     this.stars = [];

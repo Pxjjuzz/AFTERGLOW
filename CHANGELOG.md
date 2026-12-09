@@ -26,6 +26,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Lyric typography: weighted font stack with CJK fallbacks, optical tracking,
   800-weight measurement for stable word bounds, a higher type floor, and
   size-aware padding between words.
+- Renderer stability: drawing stops while the window is hidden, redundant
+  paused redraws are skipped, and adaptive quality recovers after a temporary
+  hitch instead of staying degraded for the session.
+- Settings scrolling: stable gutter and themed scrollbar so the layout no
+  longer shifts as content grows.
 
 ### Planned
 
