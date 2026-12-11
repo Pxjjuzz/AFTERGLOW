@@ -18,6 +18,8 @@ export interface RendererConfig {
   style: ConstellationStyle;
   intensity: number;
   reducedMotion: boolean;
+  transparent?: boolean;
+  lyricsOnly?: boolean;
   sample: () => PlaybackSample;
   levels?: () => SpectrumLevels;
   onLineChange?: (lineIndex: number, line: TimedLine | null) => void;
@@ -671,7 +673,8 @@ export class ConstellationRenderer {
     this.context.save();
     this.context.globalCompositeOperation = 'source-over';
     this.context.fillStyle = '#000000';
-    this.context.fillRect(0, 0, this.width, this.height);
+    if (this.config.transparent) this.context.clearRect(0,0,this.width,this.height);
+    else this.context.fillRect(0, 0, this.width, this.height);
     this.context.restore();
 
     const { sample, frame } = this.sampleNow();
@@ -680,7 +683,7 @@ export class ConstellationRenderer {
     this.lastDrawAt = now;
 
     this.updateSpectrum(delta);
-    this.drawEdgeLight(now);
+    if (!this.config.lyricsOnly) this.drawEdgeLight(now);
 
     if (!this.config.reducedMotion) {
       this.pointer.x += (this.pointer.targetX - this.pointer.x) * 0.035;
@@ -688,7 +691,7 @@ export class ConstellationRenderer {
       if (!staticFrame) this.updateMotes(delta);
     }
 
-    this.drawAmbient(now);
+    if (!this.config.lyricsOnly) this.drawAmbient(now);
     this.drawComposition(this.previousComposition, this.previousFrame, {
       alpha: this.transition.oldAlpha * 0.72,
       drift: this.transition.oldDrift,

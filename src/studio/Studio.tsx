@@ -240,6 +240,7 @@ export function Studio() {
       />
       {look.lyrics && (
         <>
+          <Row name="Lyrics style"><select value={look.lyricStyle} onChange={e=>update({lyricStyle:e.target.value as Look['lyricStyle']})}><option value="stars">Constellation words</option><option value="lines">Lines</option></select></Row>
           <Row name="Typeface">
             <select
               value={look.font}
@@ -336,7 +337,7 @@ export function Studio() {
           <div className="section-title">
             <h1>Experience</h1>
             <div role="group" aria-label="Show content">
-              {(['Background','Lyrics','Both'] as const).map(mode=><button key={mode} aria-pressed={mode==='Both'?look.background&&look.lyrics:mode==='Lyrics'?!look.background&&look.lyrics:look.background&&!look.lyrics} onClick={()=>update({background:mode!=='Lyrics',lyrics:mode!=='Background'})}>{mode}</button>)}
+              {(['Background','Lyrics','Both'] as const).map(mode=><button key={mode} aria-pressed={mode==='Both'?look.background&&look.lyrics:mode==='Lyrics'?!look.background&&look.lyrics:look.background&&!look.lyrics} onClick={()=>{update({background:mode!=='Lyrics',lyrics:mode!=='Background'});if(mode!=='Background'&&!status?.settings.enabled)auto({enabled:true});}}>{mode}</button>)}
             </div>
             <button
               className="text-control"

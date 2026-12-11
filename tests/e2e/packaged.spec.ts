@@ -1,7 +1,7 @@
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -75,11 +75,14 @@ test('packaged Windows build opens, restores files, plays, enters fullscreen, an
 
   const userData = await mkdtemp(path.join(tmpdir(), 'afterglowv2-packaged-'));
   const port = await freePort();
+  const mediaPath=path.join(userData,'sessions.json');
+  await writeFile(path.join(userData,'auto-settings.json'),JSON.stringify({enabled:false,onlineLyrics:false,captureAudio:false}));
+  await writeFile(mediaPath,JSON.stringify({sessions:[{id:'test-player',app:'test-player',title:'First Light',artist:'AfterGlow',album:'Sample',status:'playing',position:5,duration:48}]}));
   const child = spawn(
     executablePath,
     [`--remote-debugging-port=${port}`, `--user-data-dir=${userData}`],
     {
-      env: { ...process.env, AFTERGLOWV2_USER_DATA: userData },
+      env: { ...process.env, AFTERGLOWV2_USER_DATA: userData, AFTERGLOWV2_FAKE_MEDIA:mediaPath, AFTERGLOWV2_FAKE_LYRICS:lyricsPath },
       stdio: ['ignore', 'pipe', 'pipe'],
     },
   );
@@ -104,6 +107,18 @@ test('packaged Windows build opens, restores files, plays, enters fullscreen, an
     const page: Page =
       pages.find((candidate) => candidate.url().includes('index.html')) ?? pages[0] ?? await context.waitForEvent('page');
     await page.waitForLoadState('domcontentloaded');
+    await page.getByRole('button',{name:'Lyrics',exact:true}).click();
+    await expect(page.getByTestId('star-lyrics')).toBeVisible();
+    await expect(page.getByTestId('active-lyric')).not.toHaveText('');
+    await page.evaluate(()=>window.afterglow.desktop.configure({mode:'overlay',pauseFullscreen:false}));
+    await page.getByRole('button',{name:'Activate',exact:true}).click();
+    await expect.poll(()=>context.pages().some(p=>p.url().includes('mode=output'))).toBe(true);
+    const output=context.pages().find(p=>p.url().includes('mode=output'))!;
+    await expect(output.getByTestId('active-lyric')).not.toHaveText('');
+    await output.screenshot({path:test.info().outputPath('packaged-star-lyrics.png')});
+    await page.getByRole('button',{name:'Background',exact:true}).click();
+    await expect(output.getByTestId('star-lyrics')).toHaveCount(0);
+    await page.evaluate(()=>window.afterglow.desktop.command('stop'));
     await page.getByRole('button',{name:'Settings',exact:true}).click();
     await page.getByRole('button',{name:'Audio',exact:true}).click();
     await page.getByRole('button',{name:'Open local audio and LRC player'}).click();

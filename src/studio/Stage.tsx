@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { parseLrc, type LyricLine } from "@/features/lyrics/lrcParser";
 import { fluxSurface } from "./flux";
+import { StarLyrics } from './StarLyrics';
 import { drawScene, silence, type Frame, type Look } from "./scenes";
 
 export interface Signal {
@@ -91,7 +92,7 @@ export function Stage({
           s.audio,
           transparent,
         );
-      if (!look.lyrics || still) return;
+      if (!look.lyrics || still || look.lyricStyle==='stars') return;
       if (s.lrc !== text) {
         text = s.lrc;
         const parsed = parseLrc(text);
@@ -216,6 +217,7 @@ export function Stage({
         <canvas ref={surface} className="studio-canvas" />
       )}
       <canvas ref={canvas} className="studio-canvas" />
+      {look.lyrics && !still && look.lyricStyle==='stars' && <StarLyrics signal={signal} look={look} paused={paused}/>}
     </div>
   );
 }

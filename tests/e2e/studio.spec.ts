@@ -16,7 +16,7 @@ test("scene audition, presets, Windows output and resource sample", async () => 
     await expect(page.getByRole("heading", { name: "Flux" })).toBeVisible();
     await page.getByRole('button',{name:'Lyrics',exact:true}).click();
     await expect(page.getByRole('button',{name:'Lyrics',exact:true})).toHaveAttribute('aria-pressed','true');
-    await expect(page.locator('.stage-wrap canvas')).toHaveCount(1);
+    await expect(page.getByTestId('star-lyrics')).toBeVisible();
     await page.getByRole('button',{name:'Background',exact:true}).click();
     await expect(page.locator('.lyrics-help')).toHaveCount(0);
     await page.getByRole('button',{name:'Both',exact:true}).click();
