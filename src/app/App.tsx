@@ -317,6 +317,8 @@ export function App() {
           document.fonts.load('600 32px "Inter"'),
           document.fonts.load('700 32px "Inter"'),
           document.fonts.load('800 32px "Inter"'),
+          document.fonts.load('500 64px "Cormorant Garamond"'),
+          document.fonts.load('600 64px "Cormorant Garamond"'),
           document.fonts.ready,
         ]);
       } catch {
@@ -334,7 +336,9 @@ export function App() {
         wordReveal: store.settings.wordReveal,
       });
 
-      const fullscreen = await window.afterglow.experience.enter();
+      const fullscreen = await window.afterglow.experience.enter({
+        fullscreen: store.settings.presentationMode !== 'window',
+      });
       if (!fullscreen.ok) {
         throw new Error(fullscreen.error ?? 'The window did not enter fullscreen.');
       }
@@ -346,6 +350,7 @@ export function App() {
         intensity: store.settings.intensity,
         reducedMotion,
         temporaryControls: store.settings.temporaryControls,
+        startFullscreen: fullscreen.fullscreen,
       });
       useAppStore.getState().enterExperience();
     } catch (error) {

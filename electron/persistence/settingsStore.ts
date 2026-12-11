@@ -33,9 +33,14 @@ export function sanitizeSettings(input: unknown): AppSettings {
   const constellationStyle =
     record.constellationStyle === 'starfield' ||
     record.constellationStyle === 'kinetic' ||
-    record.constellationStyle === 'constellation'
+    record.constellationStyle === 'constellation' ||
+    record.constellationStyle === 'ember'
       ? record.constellationStyle
       : DEFAULT_SETTINGS.constellationStyle;
+  const presentationMode =
+    record.presentationMode === 'window' || record.presentationMode === 'fullscreen'
+      ? record.presentationMode
+      : DEFAULT_SETTINGS.presentationMode;
 
   return {
     offsetMs: clamp(Math.round(Number(record.offsetMs) || 0), -5000, 5000),
@@ -47,6 +52,7 @@ export function sanitizeSettings(input: unknown): AppSettings {
         : DEFAULT_SETTINGS.temporaryControls,
     wordReveal,
     constellationStyle,
+    presentationMode,
   };
 }
 
@@ -77,9 +83,13 @@ export function sanitizeSettingsPatch(input: unknown): Partial<AppSettings> {
   if (
     record.constellationStyle === 'constellation' ||
     record.constellationStyle === 'starfield' ||
-    record.constellationStyle === 'kinetic'
+    record.constellationStyle === 'kinetic' ||
+    record.constellationStyle === 'ember'
   ) {
     patch.constellationStyle = record.constellationStyle;
+  }
+  if (record.presentationMode === 'fullscreen' || record.presentationMode === 'window') {
+    patch.presentationMode = record.presentationMode;
   }
   return patch;
 }

@@ -73,9 +73,9 @@ export class AutoEngine {
   private readonly now: () => number;
   private readonly autoTick: boolean;
   private readonly version: string;
-  private readonly style: ConstellationStyle;
-  private readonly intensity: number;
-  private readonly reducedMotion: boolean;
+  private style: ConstellationStyle;
+  private intensity: number;
+  private reducedMotion: boolean;
 
   private settings: AutoSettings;
   private sessions: MediaSessionInfo[] = [];
@@ -164,6 +164,19 @@ export class AutoEngine {
     this.monitor.stop();
     if (this.tickTimer) clearInterval(this.tickTimer);
     this.tickTimer = null;
+  }
+
+  /** Adopt the shared appearance settings so automatic scenes match the choice
+   * made in Manual. A scene already on screen keeps its current look and the
+   * next one opens with the new one. */
+  setAppearance(appearance: {
+    style: ConstellationStyle;
+    intensity: number;
+    reducedMotion: boolean;
+  }): void {
+    this.style = appearance.style;
+    this.intensity = appearance.intensity;
+    this.reducedMotion = appearance.reducedMotion;
   }
 
   applySettings(next: AutoSettings): void {

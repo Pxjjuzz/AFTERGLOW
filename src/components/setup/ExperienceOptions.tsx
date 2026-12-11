@@ -7,10 +7,14 @@ interface ExperienceOptionsProps {
 }
 
 export function ExperienceOptions({ settings, onChange }: ExperienceOptionsProps) {
+  // Older profiles may still hold `starfield` or `kinetic`. The picker presents
+  // the two finished treatments; opening an older profile lands on the web.
+  const arrangement = settings.constellationStyle === 'ember' ? 'ember' : 'constellation';
+
   return (
     <details className="options group">
       <summary>
-        <span className="text-[rgba(167,123,255,0.55)]">+</span>
+        <span className="text-[#e8622c]">+</span>
         EXPERIENCE OPTIONS
       </summary>
       <div className="option-grid">
@@ -91,7 +95,7 @@ export function ExperienceOptions({ settings, onChange }: ExperienceOptionsProps
           <select
             className="select-control"
             data-testid="style-select"
-            value={settings.constellationStyle}
+            value={arrangement}
             onChange={(event) =>
               onChange({
                 constellationStyle: event.target.value as AppSettings['constellationStyle'],
@@ -99,8 +103,24 @@ export function ExperienceOptions({ settings, onChange }: ExperienceOptionsProps
             }
           >
             <option value="constellation">Constellation</option>
-            <option value="starfield">Starfield</option>
-            <option value="kinetic">Kinetic</option>
+            <option value="ember">Ember</option>
+          </select>
+        </label>
+
+        <label>
+          <span className="field-label">Presentation</span>
+          <select
+            className="select-control"
+            data-testid="presentation-select"
+            value={settings.presentationMode}
+            onChange={(event) =>
+              onChange({
+                presentationMode: event.target.value as AppSettings['presentationMode'],
+              })
+            }
+          >
+            <option value="fullscreen">Fullscreen</option>
+            <option value="window">Resizable window</option>
           </select>
         </label>
 
@@ -116,8 +136,9 @@ export function ExperienceOptions({ settings, onChange }: ExperienceOptionsProps
           </span>
         </label>
       </div>
-      <p className="mt-4 text-center text-[9px] leading-relaxed tracking-[0.04em] text-[rgba(169,159,194,0.48)]">
-        Positive offset delays the lyrics. Settings and both files return when you press Escape.
+      <p className="mt-4 text-center text-[9px] leading-relaxed tracking-[0.04em] text-[rgba(160,150,136,0.55)]">
+        F toggles fullscreen at any time. Positive offset delays the lyrics. Settings and both
+        files return when you press Escape.
       </p>
     </details>
   );

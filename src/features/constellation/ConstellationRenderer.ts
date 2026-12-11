@@ -76,11 +76,14 @@ interface WordHandoff {
   duration: number;
 }
 
-const STAGE_TINT = '139, 92, 255';
-const EDGE_CORE = '205, 184, 255';
-const UPCOMING_RGB = [120, 111, 147] as const;
-const SETTLED_RGB = [186, 175, 213] as const;
-const INK_RGB = [255, 253, 255] as const;
+const STAGE_TINT = '232, 98, 44';
+const EDGE_CORE = '255, 214, 190';
+const UPCOMING_RGB = [138, 128, 118] as const;
+const SETTLED_RGB = [214, 205, 192] as const;
+const INK_RGB = [247, 240, 229] as const;
+const EMBER_RGB = [232, 98, 44] as const;
+const EMBER_SOFT_RGB = [240, 135, 88] as const;
+const BONE_RGB = [241, 233, 220] as const;
 
 function clamp(value: number, min = 0, max = 1): number {
   return Math.min(max, Math.max(min, value));
@@ -139,9 +142,9 @@ function makeGlowSprite(): HTMLCanvasElement {
   if (!context) return canvas;
   const gradient = context.createRadialGradient(64, 64, 0, 64, 64, 64);
   gradient.addColorStop(0, 'rgba(255,255,255,0.95)');
-  gradient.addColorStop(0.12, 'rgba(236,226,255,0.6)');
-  gradient.addColorStop(0.38, `rgba(${STAGE_TINT},0.22)`);
-  gradient.addColorStop(0.7, `rgba(${STAGE_TINT},0.04)`);
+  gradient.addColorStop(0.12, 'rgba(255,226,208,0.6)');
+  gradient.addColorStop(0.38, `rgba(${STAGE_TINT},0.2)`);
+  gradient.addColorStop(0.7, `rgba(${STAGE_TINT},0.035)`);
   gradient.addColorStop(1, `rgba(${STAGE_TINT},0)`);
   context.fillStyle = gradient;
   context.fillRect(0, 0, 128, 128);
@@ -158,8 +161,8 @@ function makeSparkSprite(): HTMLCanvasElement {
 
   const halo = context.createRadialGradient(0, 0, 0, 0, 0, 31);
   halo.addColorStop(0, 'rgba(255,255,255,0.9)');
-  halo.addColorStop(0.22, 'rgba(214,194,255,0.5)');
-  halo.addColorStop(1, 'rgba(139,92,255,0)');
+  halo.addColorStop(0.22, 'rgba(255,219,196,0.5)');
+  halo.addColorStop(1, 'rgba(232,98,44,0)');
   context.fillStyle = halo;
   context.fillRect(-32, -32, 64, 64);
 
@@ -179,16 +182,26 @@ function wordFont(fontSize: number, weight = 700): string {
   return `${weight} ${fontSize}px "Inter", "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", "Noto Sans", "Noto Sans CJK SC", "Microsoft YaHei", "Hiragino Sans", system-ui, sans-serif`;
 }
 
+function emberFont(fontSize: number, weight = 500): string {
+  return `${weight} ${fontSize}px "Cormorant Garamond", Georgia, "Times New Roman", serif`;
+}
+
 function setWordTracking(
   context: CanvasRenderingContext2D,
   fontSize: number,
   text: string,
+  style: ConstellationStyle = 'constellation',
 ): void {
   const target = context as CanvasRenderingContext2D & { letterSpacing?: string };
   if ('letterSpacing' in target) {
     // CJK glyphs are already square and tightly set; negative tracking makes
-    // them collide. Latin words get a hair of optical tightening instead.
-    const tracking = isCjkText(text) ? 0 : -fontSize * 0.02;
+    // them collide. Latin words get a hair of optical tightening instead. The
+    // editorial ember arrangement wants a little air between serif glyphs.
+    const tracking = isCjkText(text)
+      ? 0
+      : style === 'ember'
+        ? fontSize * 0.006
+        : -fontSize * 0.02;
     target.letterSpacing = `${tracking.toFixed(2)}px`;
   }
 }
@@ -327,7 +340,13 @@ export class ConstellationRenderer {
   private buildAmbientField(): void {
     const random = mulberry32(0xaf7e12);
     const baseCount =
-      this.config.style === 'starfield' ? 120 : this.config.style === 'constellation' ? 72 : 60;
+      this.config.style === 'starfield'
+        ? 120
+        : this.config.style === 'constellation'
+          ? 72
+          : this.config.style === 'ember'
+            ? 34
+            : 60;
     const count = this.quality >= 2 ? 28 : this.quality >= 1 ? Math.floor(baseCount * 0.6) : baseCount;
     this.stars = Array.from({ length: count }, () => ({
       nx: random(),
@@ -445,8 +464,9 @@ export class ConstellationRenderer {
       measureText: (text, fontSize) => {
         // Measure at the heaviest weight used while drawing, so the boldest
         // reveal frame can never outgrow its reserved space.
-        this.context.font = wordFont(fontSize, 800);
-        setWordTracking(this.context, fontSize, text);
+        this.context.font =
+          this.config.style === 'ember' ? emberFont(fontSize, 600) : wordFont(fontSize, 800);
+        setWordTracking(this.context, fontSize, text, this.config.style);
         return this.context.measureText(text).width;
       },
     });
@@ -518,7 +538,7 @@ export class ConstellationRenderer {
 
     this.transition.currentAlpha = 0;
     this.transition.edgeProgress = 0;
-    this.transition.newDrift = this.config.style === 'kinetic' ? 14 : 8;
+    this.transition.newDrift = this.config.style === 'ember' ? 0 : this.config.style === 'kinetic' ? 14 : 8;
     this.transition.oldAlpha = this.previousComposition ? 1 : 0;
     this.transition.oldDrift = 0;
 
@@ -536,7 +556,7 @@ export class ConstellationRenderer {
     if (this.previousComposition) {
       gsap.to(this.transition, {
         oldAlpha: 0,
-        oldDrift: this.config.style === 'kinetic' ? 22 : 14,
+        oldDrift: this.config.style === 'ember' ? 6 : this.config.style === 'kinetic' ? 22 : 14,
         duration: reduced ? 0.18 : 0.58,
         ease: 'power2.in',
       });
@@ -666,11 +686,11 @@ export class ConstellationRenderer {
   }
 
   private drawAt(now: number, staticFrame: boolean): void {
-    // The canvas is a fresh frame every tick. Paint true black rather than
-    // relying on a translucent clear, so the reference's void is absolute.
+    // The canvas is a fresh frame every tick. Paint the warm void rather than
+    // a flat cold black, so the bone type sits in ink instead of on glass.
     this.context.save();
     this.context.globalCompositeOperation = 'source-over';
-    this.context.fillStyle = '#000000';
+    this.context.fillStyle = '#080706';
     this.context.fillRect(0, 0, this.width, this.height);
     this.context.restore();
 
@@ -680,7 +700,11 @@ export class ConstellationRenderer {
     this.lastDrawAt = now;
 
     this.updateSpectrum(delta);
-    this.drawEdgeLight(now);
+    if (this.config.style === 'ember') {
+      this.drawEmberHorizon(now);
+    } else {
+      this.drawEdgeLight(now);
+    }
 
     if (!this.config.reducedMotion) {
       this.pointer.x += (this.pointer.targetX - this.pointer.x) * 0.035;
@@ -809,7 +833,7 @@ export class ConstellationRenderer {
         STAGE_TINT,
         strength * 0.44,
       );
-      this.drawEdgeGlow(centerX, y, half * 0.98, 18 + band * 12, '166, 128, 255', strength * 0.6);
+      this.drawEdgeGlow(centerX, y, half * 0.98, 18 + band * 12, '214, 118, 72', strength * 0.6);
       this.drawEdgeGlow(
         hotX,
         y + jitter,
@@ -823,12 +847,36 @@ export class ConstellationRenderer {
         y + jitter,
         half * 0.32,
         3.2 + band * 2.6,
-        '236, 222, 255',
+        '255, 236, 220',
         strength * 0.85,
       );
-      this.drawEdgeGlow(centerX, y, half * 0.94, 2.2 + band * 2, '186, 154, 255', strength * 0.95);
+      this.drawEdgeGlow(centerX, y, half * 0.94, 2.2 + band * 2, '232, 98, 44', strength * 0.95);
     }
 
+    context.restore();
+  }
+
+  /**
+   * Ember has no bezel bands. A single warm horizon rests near the bottom of
+   * the frame and lifts slightly with the track, giving the editorial type a
+   * floor without turning into a border.
+   */
+  private drawEmberHorizon(now: number): void {
+    const opacity = this.transition.starsAlpha;
+    if (opacity <= 0.001) return;
+    const motion = this.config.reducedMotion ? 0 : Math.sin(now * 0.0006) * 2;
+    const y = this.height - Math.max(34, this.height * 0.06) + motion;
+    const alpha = clamp(
+      opacity * (0.2 + this.spectrum.level * 0.36) * clamp(this.config.intensity, 0.5, 1.35),
+    );
+    if (alpha <= 0.004) return;
+    const context = this.context;
+    context.save();
+    context.globalCompositeOperation = 'lighter';
+    context.fillStyle = `rgba(${STAGE_TINT},${clamp(alpha)})`;
+    context.fillRect(this.width * 0.24, y, this.width * 0.52, 1);
+    context.fillStyle = `rgba(${EMBER_SOFT_RGB},${clamp(alpha * 0.4)})`;
+    context.fillRect(this.width * 0.35, y + 3, this.width * 0.3, 1);
     context.restore();
   }
 
@@ -848,7 +896,7 @@ export class ConstellationRenderer {
       const size = star.size * (this.config.style === 'starfield' ? 1.2 : 1);
       const alpha = clamp(star.alpha * twinkle * starsAlpha * this.config.intensity);
       if (alpha <= 0.01) continue;
-      context.fillStyle = `rgba(224, 216, 255, ${alpha})`;
+      context.fillStyle = `rgba(241, 233, 220, ${alpha})`;
       context.beginPath();
       context.arc(x, y, size, 0, Math.PI * 2);
       context.fill();
@@ -856,7 +904,7 @@ export class ConstellationRenderer {
 
     if (!this.config.reducedMotion && this.quality < 1) {
       for (const mote of this.motes) {
-        context.fillStyle = `rgba(210, 198, 245, ${clamp(mote.alpha * starsAlpha)})`;
+        context.fillStyle = `rgba(240, 180, 140, ${clamp(mote.alpha * starsAlpha)})`;
         context.beginPath();
         context.arc(mote.x, mote.y, mote.radius, 0, Math.PI * 2);
         context.fill();
@@ -951,6 +999,7 @@ export class ConstellationRenderer {
       if (
         !this.lastSeek &&
         !this.config.reducedMotion &&
+        this.config.style !== 'ember' &&
         previousIndex >= 0 &&
         activeIndex >= 0 &&
         Math.abs(activeIndex - previousIndex) <= 2
@@ -1019,7 +1068,7 @@ export class ConstellationRenderer {
       context.stroke();
 
       trace(eased);
-      context.strokeStyle = `rgba(242, 236, 255,${clamp(0.82 * alpha)})`;
+      context.strokeStyle = `rgba(255, 236, 220,${clamp(0.82 * alpha)})`;
       context.lineWidth = 1.05;
       context.shadowBlur = 7;
       context.stroke();
@@ -1029,7 +1078,7 @@ export class ConstellationRenderer {
       context.save();
       context.shadowBlur = 0;
       trace(1);
-      context.strokeStyle = `rgba(196, 176, 255, ${clamp(0.13 * alpha)})`;
+      context.strokeStyle = `rgba(232, 98, 44, ${clamp(0.14 * alpha)})`;
       context.lineWidth = 0.7;
       context.stroke();
       context.restore();
@@ -1105,6 +1154,11 @@ export class ConstellationRenderer {
       this.updateWordAnimations(composition, frame, points, options.now);
     }
 
+    if (composition.style === 'ember') {
+      this.drawEmberWords(composition, frame, points, options);
+      return;
+    }
+
     // Edges first, so the words and stars sit in front of the thin lines.
     for (const edge of composition.edges) {
       const from = points[edge.from];
@@ -1164,7 +1218,7 @@ export class ConstellationRenderer {
     context.beginPath();
     context.moveTo(from.x, from.y);
     context.lineTo(endX, endY);
-    context.strokeStyle = `rgba(210, 198, 238, ${clamp(alpha * 0.52)})`;
+    context.strokeStyle = `rgba(226, 214, 197, ${clamp(alpha * 0.52)})`;
     context.lineWidth = 0.58 * glowScale;
     context.stroke();
     context.restore();
@@ -1194,6 +1248,66 @@ export class ConstellationRenderer {
     context.globalAlpha = clamp(alpha * (0.62 + 0.38 * energy));
     context.drawImage(this.sparkSprite, x - spark, y - spark, spark * 2, spark * 2);
     context.restore();
+  }
+
+  private drawEmberWords(
+    composition: Composition,
+    frame: TimelineFrame | null,
+    points: { x: number; y: number }[],
+    options: {
+      alpha: number;
+      previous: boolean;
+      time: number;
+    },
+  ): void {
+    const context = this.context;
+    const baseAlpha = clamp(options.alpha);
+    if (baseAlpha <= 0.005) return;
+    const reduced = this.config.reducedMotion;
+
+    for (let index = 0; index < composition.nodes.length; index += 1) {
+      const node = composition.nodes[index];
+      const point = points[index];
+      if (!node || !point) continue;
+      const word = frame?.words[index];
+      const reveal = word?.reveal ?? (options.previous ? 1 : 0);
+      const easedReveal = smoothstep(clamp(reveal));
+      const active = !options.previous && Boolean(word?.active);
+      const completed = options.previous || Boolean(word?.completed);
+      const energy = options.previous ? 0.3 : this.wordEnergy[index] ?? 0.14;
+
+      let opacity: number;
+      if (options.previous) opacity = baseAlpha * 0.3;
+      else if (active) opacity = baseAlpha;
+      else if (completed) opacity = baseAlpha * (0.62 + 0.18 * energy);
+      else opacity = baseAlpha * (0.24 + 0.32 * easedReveal);
+      if (opacity <= 0.012) continue;
+
+      const rise = options.previous ? 0 : (1 - easedReveal) * node.fontSize * 0.16;
+      const size = node.fontSize * (active && !reduced ? 1.014 : 1);
+      const y = point.y + rise;
+
+      context.save();
+      context.translate(point.x, y);
+      context.globalAlpha = clamp(opacity);
+      context.font = emberFont(size, active ? 600 : 500);
+      setWordTracking(context, size, node.text, 'ember');
+      context.textAlign = 'center';
+      context.textBaseline = 'alphabetic';
+      context.fillStyle = active
+        ? `rgb(${EMBER_RGB})`
+        : completed
+          ? `rgb(${BONE_RGB})`
+          : `rgb(${UPCOMING_RGB})`;
+      context.fillText(node.text, 0, 0);
+
+      if (active && !reduced) {
+        const ruleWidth = node.width * (0.42 + 0.2 * clamp(energy));
+        context.fillStyle = `rgba(${STAGE_TINT},${clamp(0.52 * baseAlpha)})`;
+        context.fillRect(-ruleWidth / 2, size * 0.17, ruleWidth, 1);
+      }
+      context.restore();
+    }
   }
 
   private drawWord(

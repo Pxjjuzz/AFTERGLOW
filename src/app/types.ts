@@ -8,4 +8,5 @@ export interface ExperienceSession {
   intensity: number;
   reducedMotion: boolean;
   temporaryControls: boolean;
+  startFullscreen: boolean;
 }

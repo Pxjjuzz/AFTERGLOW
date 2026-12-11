@@ -64,7 +64,13 @@ export interface RecentFile {
 
 export type ReducedMotionSetting = 'auto' | 'on' | 'off';
 export type WordRevealMode = 'sequential' | 'even';
-export type ConstellationStyle = 'constellation' | 'starfield' | 'kinetic';
+/**
+ * `starfield` and `kinetic` remain accepted so older profiles keep loading, but
+ * the picker now offers two finished treatments: the constellation web and the
+ * editorial ember arrangement.
+ */
+export type ConstellationStyle = 'constellation' | 'starfield' | 'kinetic' | 'ember';
+export type PresentationMode = 'fullscreen' | 'window';
 
 export interface AppSettings {
   /** Positive values delay lyric lines; negative values advance them. */
@@ -74,6 +80,8 @@ export interface AppSettings {
   temporaryControls: boolean;
   wordReveal: WordRevealMode;
   constellationStyle: ConstellationStyle;
+  /** Open the experience in fullscreen or in the resizable window. */
+  presentationMode: PresentationMode;
 }
 
 export interface SettingsSnapshot {
@@ -283,8 +291,13 @@ export interface AfterglowApi {
     release(token: string): Promise<void>;
   };
   experience: {
-    enter(): Promise<{ ok: boolean; fullscreen: boolean; error?: string }>;
+    enter(options?: { fullscreen?: boolean }): Promise<{
+      ok: boolean;
+      fullscreen: boolean;
+      error?: string;
+    }>;
     exit(): Promise<FullscreenState>;
+    setFullscreen(enabled: boolean): Promise<FullscreenState>;
     isFullscreen(): Promise<boolean>;
     onExitRequested(listener: (request: ExitRequest) => void): () => void;
   };
@@ -309,6 +322,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   temporaryControls: true,
   wordReveal: 'sequential',
   constellationStyle: 'constellation',
+  presentationMode: 'fullscreen',
 };
 
 export function isFileKind(value: unknown): value is FileKind {

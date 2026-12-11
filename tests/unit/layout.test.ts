@@ -54,10 +54,10 @@ describe('createComposition', () => {
       const composition = createComposition({ words, lineIndex: 0, width: 1440, height: 900, style });
       expect(composition.nodes).toHaveLength(words.length);
       for (const node of composition.nodes) {
-        expect(node.x).toBeGreaterThanOrEqual(32 + node.width / 2 - 0.001);
-        expect(node.x).toBeLessThanOrEqual(1440 - 32 - node.width / 2 + 0.001);
-        expect(node.y).toBeGreaterThanOrEqual(84 - 0.001);
-        expect(node.y).toBeLessThanOrEqual(900 - 64 + 0.001);
+        expect(node.x).toBeGreaterThanOrEqual(44 + node.width / 2 - 0.001);
+        expect(node.x).toBeLessThanOrEqual(1440 - 44 - node.width / 2 + 0.001);
+        expect(node.y).toBeGreaterThanOrEqual(54 - 0.001);
+        expect(node.y).toBeLessThanOrEqual(900 - 42 + 0.001);
         expect(node.text.length).toBeGreaterThan(0);
         expect(node.fontSize).toBeGreaterThan(0);
       }
@@ -89,8 +89,57 @@ describe('createComposition', () => {
     expect(composition.nodes).toHaveLength(cjk.length);
     for (const node of composition.nodes) {
       expect(node.fontSize).toBeGreaterThan(12);
-      expect(node.x).toBeGreaterThanOrEqual(32 + node.width / 2 - 0.001);
-      expect(node.x).toBeLessThanOrEqual(1440 - 32 - node.width / 2 + 0.001);
+      expect(node.x).toBeGreaterThanOrEqual(44 + node.width / 2 - 0.001);
+      expect(node.x).toBeLessThanOrEqual(1440 - 44 - node.width / 2 + 0.001);
+    }
+  });
+
+  it('lays ember words in reading order, one size, and no web', () => {
+    const composition = createComposition({
+      words,
+      lineIndex: 5,
+      width: 1440,
+      height: 900,
+      style: 'ember',
+    });
+    expect(composition.style).toBe('ember');
+    expect(composition.edges).toEqual([]);
+    expect(composition.nodes.map((node) => node.index)).toEqual(words.map((_, index) => index));
+    const sizes = new Set(composition.nodes.map((node) => node.fontSize));
+    expect(sizes.size).toBe(1);
+    expect(composition.box.width).toBeGreaterThan(1440 * 0.8);
+    for (const node of composition.nodes) {
+      expect(node.rotation).toBe(0);
+      expect(node.starSize).toBe(0);
+      expect(node.x).toBeGreaterThanOrEqual(0);
+      expect(node.x).toBeLessThanOrEqual(1440);
+      expect(node.y).toBeGreaterThanOrEqual(0);
+      expect(node.y).toBeLessThanOrEqual(900);
+    }
+  });
+
+  it('fits a long ember line by lowering the type size', () => {
+    const longWords = Array.from({ length: 18 }, (_, index) => `extraordinary${index + 1}`);
+    const wide = createComposition({
+      words: longWords,
+      lineIndex: 2,
+      width: 1920,
+      height: 1080,
+      style: 'ember',
+    });
+    const narrow = createComposition({
+      words: longWords,
+      lineIndex: 2,
+      width: 860,
+      height: 560,
+      style: 'ember',
+    });
+    expect(narrow.nodes[0]?.fontSize ?? 0).toBeLessThan(wide.nodes[0]?.fontSize ?? 0);
+    for (const node of narrow.nodes) {
+      expect(node.x).toBeGreaterThanOrEqual(0);
+      expect(node.x).toBeLessThanOrEqual(860);
+      expect(node.y).toBeGreaterThanOrEqual(0);
+      expect(node.y).toBeLessThanOrEqual(560);
     }
   });
 

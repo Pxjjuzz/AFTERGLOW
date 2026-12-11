@@ -9,9 +9,17 @@ interface ExperienceProps {
   service: AudioService | null;
   onExited: () => void;
   onFatalError: (message: string) => void;
+  /** The overlay window is already a fixed fullscreen surface. */
+  canToggleFullscreen?: boolean;
 }
 
-export function Experience({ session, service, onExited, onFatalError }: ExperienceProps) {
+export function Experience({
+  session,
+  service,
+  onExited,
+  onFatalError,
+  canToggleFullscreen = true,
+}: ExperienceProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rendererRef = useRef<ConstellationRenderer | null>(null);
@@ -20,6 +28,7 @@ export function Experience({ session, service, onExited, onFatalError }: Experie
   const hideTimerRef = useRef<number | null>(null);
   const [liveLine, setLiveLine] = useState('');
   const [controlsVisible, setControlsVisible] = useState(false);
+  const [fullscreen, setFullscreen] = useState(session.startFullscreen);
 
   const onExitedRef = useRef(onExited);
   const onFatalRef = useRef(onFatalError);
@@ -45,6 +54,15 @@ export function Experience({ session, service, onExited, onFatalError }: Experie
     }
     setControlsVisible(false);
   }, []);
+
+  const toggleFullscreen = useCallback(async () => {
+    try {
+      const next = await window.afterglow.experience.setFullscreen(!fullscreen);
+      setFullscreen(next.fullscreen);
+    } catch {
+      // The window keeps its current presentation if the OS refuses the change.
+    }
+  }, [fullscreen]);
 
   const handleExit = useCallback(
     async (alreadyLeftFullscreen = false) => {
@@ -151,6 +169,15 @@ export function Experience({ session, service, onExited, onFatalError }: Experie
 
       if (insideControls) return;
 
+      if (key === 'f' || key === 'F') {
+        if (!canToggleFullscreen) return;
+        event.preventDefault();
+        if (event.repeat) return;
+        revealControls();
+        void toggleFullscreen();
+        return;
+      }
+
       if (key === ' ' || key === 'Spacebar') {
         event.preventDefault();
         if (event.repeat || !service) return;
@@ -181,7 +208,7 @@ export function Experience({ session, service, onExited, onFatalError }: Experie
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [controlsVisible, fail, handleExit, hideControls, revealControls, service, session]);
+  }, [canToggleFullscreen, controlsVisible, fail, handleExit, hideControls, revealControls, service, session, toggleFullscreen]);
 
   useEffect(() => {
     return () => {
@@ -202,7 +229,7 @@ export function Experience({ session, service, onExited, onFatalError }: Experie
       style={{ userSelect: 'none' }}
       tabIndex={-1}
       role="main"
-      aria-label="AFTERGLOW constellation lyrics"
+      aria-label="AFTERGLOW lyrics"
       onPointerMove={() => revealControls()}
       onPointerDown={(event) => {
         if ((event.target as Element).closest('[data-temporary-controls="true"]')) return;
@@ -222,6 +249,9 @@ export function Experience({ session, service, onExited, onFatalError }: Experie
         service={service}
         visible={controlsVisible}
         onSeek={handleSeekFromControls}
+        fullscreen={fullscreen}
+        canToggleFullscreen={canToggleFullscreen}
+        onToggleFullscreen={() => void toggleFullscreen()}
       />
     </div>
   );

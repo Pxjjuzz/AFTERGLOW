@@ -20,7 +20,7 @@ function seconds(ms: number): number {
 }
 
 function formatDuration(value: number): string {
-  if (!Number.isFinite(value) || value <= 0) return 'â€”';
+  if (!Number.isFinite(value) || value <= 0) return '—';
   const total = Math.round(value);
   const minutes = Math.floor(total / 60);
   const rest = String(total % 60).padStart(2, '0');
@@ -197,7 +197,7 @@ export function SettingsApp() {
           <div className="settings-main">
             <section className="settings-hero">
               <div>
-                <p className="settings-eyebrow">WINDOWS MEDIA SESSIONS Â· LRCLIB</p>
+                <p className="settings-eyebrow">WINDOWS MEDIA SESSIONS · LRCLIB</p>
                 <h1 className="settings-title">The desktop becomes the universe.</h1>
                 <p className="settings-lede">
                   AfterGlowV2 watches the music you already play, matches timestamped lyrics,
@@ -247,7 +247,7 @@ export function SettingsApp() {
             {!status ? (
               <div className="settings-card settings-loading">
                 <span className="spinner" aria-hidden="true" />
-                Reading the Windows media session bridgeâ€¦
+                Reading the Windows media session bridge…
               </div>
             ) : (
               <>
@@ -299,7 +299,7 @@ export function SettingsApp() {
                         </p>
                         <p className="auto-track-meta">
                           {status.currentTrack.artist || 'Unknown artist'}
-                          {status.currentTrack.album ? ` Â· ${status.currentTrack.album}` : ''}
+                          {status.currentTrack.album ? ` · ${status.currentTrack.album}` : ''}
                         </p>
                         <div className="auto-badges">
                           <span className="auto-badge">
@@ -492,7 +492,7 @@ export function SettingsApp() {
 
             <footer className="settings-footer">
               <span>AFTERGLOW V2 {version}</span>
-              <span>ESC LEAVES THE OVERLAY Â· SPACE FREEZES THE VISUALS</span>
+              <span>ESC LEAVES THE OVERLAY · SPACE FREEZES THE VISUALS</span>
               <button type="button" className="settings-quit" onClick={() => window.afterglow.auto.quit()}>
                 EXIT
               </button>

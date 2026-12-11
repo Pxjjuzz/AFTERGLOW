@@ -74,8 +74,11 @@ const api: AfterglowApi = {
     release: (token: string) => ipcRenderer.invoke('media:release', token) as Promise<void>,
   },
   experience: {
-    enter: () => ipcRenderer.invoke('experience:enter'),
+    enter: (options?: { fullscreen?: boolean }) =>
+      ipcRenderer.invoke('experience:enter', options),
     exit: () => ipcRenderer.invoke('experience:exit'),
+    setFullscreen: (enabled: boolean) =>
+      ipcRenderer.invoke('experience:set-fullscreen', enabled),
     isFullscreen: () => ipcRenderer.invoke('experience:is-fullscreen') as Promise<boolean>,
     onExitRequested: (listener: (request: ExitRequest) => void) =>
       subscribe('experience:exit-requested', listener),

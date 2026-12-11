@@ -4,13 +4,14 @@
 
 AfterGlowV2 is the successor to
 [AFTERGLOW v1.0.1](https://github.com/Pxjjuzz/AFTERGLOW/tree/v1.0.1). It keeps
-the same purple constellation renderer, LRC parser, lyric timeline, animation
-engine, and fullscreen interaction, and adds an automatic Windows mode:
+the constellation renderer, LRC parser, lyric timeline, animation engine, and
+fullscreen interaction, rebuilt in an ink-and-ember palette, and adds an
+automatic Windows mode:
 
 - watches Windows media sessions (SMTC) for whatever is playing,
 - matches timestamped lyrics through [LRCLIB](https://lrclib.net/),
-- opens a borderless, pure-black fullscreen constellation overlay only when
-  lyrics are ready,
+- opens a borderless, warm near-black fullscreen overlay only when lyrics are
+  ready,
 - returns to the desktop after playback stops, and
 - lives in the system tray when no scene is on screen.
 
@@ -93,9 +94,15 @@ The overlay never controls the player. It only observes.
 ### Manual
 
 The **MANUAL** tab is the original AFTERGLOW flow: choose a local audio file and
-an `.lrc` file, then enter the fullscreen experience. This works completely
-offline on Windows, macOS, and Linux, and reuses the original `App`,
-`Experience`, `AudioService`, renderer, and keyboard handling.
+an `.lrc` file, then enter the experience. This works completely offline on
+Windows, macOS, and Linux, and reuses the original `App`, `Experience`,
+`AudioService`, renderer, and keyboard handling.
+
+Two arrangements are available. **Constellation** scatters the line as a web of
+stars and words; **Ember** sets it as centred editorial type, word by word, in
+bone and burnt orange. Choose **Fullscreen** or **Resizable window** before
+entering; `F` toggles between them at any time, and the lyrics scale to fill
+whatever surface they are given.
 
 Automatic mode is Windows-only by design. On other platforms the settings window
 opens on the MANUAL tab and explains why automatic mode is unavailable.
@@ -107,6 +114,7 @@ opens on the MANUAL tab and explains why automatic mode is unavailable.
 | `Esc` | Leave the visual scene (automatic mode keeps listening) | Leave fullscreen and return to setup |
 | `Space` | Freeze/resume the visual clock only; the external player is untouched | Pause/resume the local audio (original behavior) |
 | `H` | Show/hide the temporary track pill | Show/hide the original temporary controls |
+| `F` | — | Toggle fullscreen / resizable window |
 | Arrow keys | Not intercepted | Seek the local audio by five seconds |
 | Pointer move | Reveals the temporary track pill for three seconds | Reveals the original controls |
 

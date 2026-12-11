@@ -60,6 +60,7 @@ export function ManualOverlay({ payload }: ManualOverlayProps) {
           intensity: payload.intensity,
           reducedMotion: payload.reducedMotion,
           temporaryControls: payload.overlayControls,
+          startFullscreen: true,
         });
       })
       .catch((loadError: unknown) => {
@@ -105,6 +106,7 @@ export function ManualOverlay({ payload }: ManualOverlayProps) {
         <Experience
           session={session}
           service={service}
+          canToggleFullscreen={false}
           onExited={() => {
             void window.afterglow.auto.exitOverlay();
           }}
