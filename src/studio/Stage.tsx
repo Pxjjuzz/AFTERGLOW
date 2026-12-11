@@ -75,7 +75,10 @@ export function Stage({
           Math.min(0.15, (now - (last || now)) / 1000) * look.speed;
       last = now;
       const s = signal.current;
-      if (gpu) {
+      if (!look.background && !still) {
+        ctx.clearRect(0,0,w,h);
+        if (!transparent) { ctx.fillStyle='#101010'; ctx.fillRect(0,0,w,h); }
+      } else if (gpu) {
         gpu.draw(clock.current, look, s.audio, transparent);
         ctx.clearRect(0, 0, w, h);
       } else
@@ -209,7 +212,7 @@ export function Stage({
       role="img"
       aria-label={look.scene + " scene"}
     >
-      {look.scene === "Flux" && !still && (
+      {look.scene === "Flux" && look.background && !still && (
         <canvas ref={surface} className="studio-canvas" />
       )}
       <canvas ref={canvas} className="studio-canvas" />

@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Multi-device and device-switch coverage for loopback capture.
 - Code signing so SmartScreen stops warning on first launch.
 
+## [2.2.0] - 2026-12-11
+
+- Added seven live scenes, a contextual inspector, saved presets, wallpaper and click-through overlay output.
+- Added a welcome page that requests foreground focus when the interactive Windows installer opens.
+
 ## [2.1.1] - 2026-12-09
 
 ### Changed

@@ -1,8 +1,8 @@
 {
   "name": "afterglowv2",
   "productName": "AfterGlowV2",
-  "version": "2.1.1",
-  "description": "Automatic ambient constellation lyrics for whatever is playing on Windows. A sibling of AFTERGLOW.",
+  "version": "2.2.0",
+  "description": "Audio-reactive scenes, synchronized lyrics, live wallpapers and transparent overlays for Windows.",
   "author": "AFTERGLOW",
   "license": "MIT",
   "private": true,

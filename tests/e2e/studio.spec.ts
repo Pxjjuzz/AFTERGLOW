@@ -14,6 +14,12 @@ test("scene audition, presets, Windows output and resource sample", async () => 
   try {
     const page = await app.firstWindow();
     await expect(page.getByRole("heading", { name: "Flux" })).toBeVisible();
+    await page.getByRole('button',{name:'Lyrics',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Lyrics',exact:true})).toHaveAttribute('aria-pressed','true');
+    await expect(page.locator('.stage-wrap canvas')).toHaveCount(1);
+    await page.getByRole('button',{name:'Background',exact:true}).click();
+    await expect(page.locator('.lyrics-help')).toHaveCount(0);
+    await page.getByRole('button',{name:'Both',exact:true}).click();
     await page.screenshot({path:test.info().outputPath('experience.png')});
     await page.getByRole("button", { name: "Customize", exact: true }).click();
     await page.getByText("Presets", { exact: true }).click();

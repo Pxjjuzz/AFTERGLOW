@@ -17,6 +17,7 @@ export interface Look {
   sensitivity: number;
   hue: number;
   lyrics: boolean;
+  background: boolean;
   size: number;
   offset: number;
   position: number;
@@ -36,6 +37,7 @@ export const initialLook: Look = {
   sensitivity: 1,
   hue: 0,
   lyrics: true,
+  background: true,
   size: 5,
   offset: 0,
   position: 0.68,
@@ -75,6 +77,7 @@ export function readLook(raw: unknown): Look {
   if (o.fps === 60) out.fps = 60;
   if (o.font === "Segoe UI") out.font = o.font;
   if (typeof o.lyrics === "boolean") out.lyrics = o.lyrics;
+  if (typeof o.background === "boolean") out.background = o.background;
   if (typeof o.reduced === "boolean") out.reduced = o.reduced;
   return out;
 }

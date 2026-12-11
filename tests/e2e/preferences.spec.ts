@@ -13,7 +13,7 @@ test('minimum window layout, editing and restored tray output', async () => {
     await shell.evaluate(w=>w.setSize(860,600));
     await page.getByRole('button',{name:'Customize',exact:true}).click();
     await page.getByRole('slider',{name:/Intensity/}).press('ArrowRight');
-    await page.getByText('Lyrics',{exact:true}).click();
+    await page.locator('summary').filter({hasText:/^Lyrics$/}).click();
     await page.getByRole('checkbox',{name:'Surrounding lines'}).check();
     await page.getByRole('combobox',{name:/Alignment/}).selectOption('left');
     await expect(page.getByLabel('Show lyrics')).toBeChecked();

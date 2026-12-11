@@ -335,6 +335,9 @@ export function Studio() {
         <section className="experience-workspace">
           <div className="section-title">
             <h1>Experience</h1>
+            <div role="group" aria-label="Show content">
+              {(['Background','Lyrics','Both'] as const).map(mode=><button key={mode} aria-pressed={mode==='Both'?look.background&&look.lyrics:mode==='Lyrics'?!look.background&&look.lyrics:look.background&&!look.lyrics} onClick={()=>update({background:mode!=='Lyrics',lyrics:mode!=='Background'})}>{mode}</button>)}
+            </div>
             <button
               className="text-control"
               onClick={() => pausePreview(!previewPaused)}
@@ -343,6 +346,11 @@ export function Studio() {
             </button>
           </div>
           <div className="stage-layout">
+            {look.lyrics && !status?.currentLyrics && <div className="lyrics-help" role="status">
+              <span>{!status?.settings.enabled?'Enable track detection to find lyrics.':!status?.currentTrack?'Play a track in a player that shares Windows media information.':status.lyricsMessage || 'Waiting for lyrics.'}</span>
+              <button onClick={()=>{setPage('Settings');setGroup('Lyrics');}}>Lyrics settings</button>
+              {status?.currentTrack && <button onClick={()=>void run(async()=>notify((await window.afterglow.auto.importLyrics()).message))}>Import LRC</button>}
+            </div>}
             <div className="stage-wrap">
               <div className="preview-output" style={o?.mode==='overlay'?{width:o.scale*100+'%',height:o.scale*100+'%',left:(1-o.scale)*o.x*100+'%',top:(1-o.scale)*o.y*100+'%',opacity:o.opacity}:undefined}>
               <Stage

@@ -18,7 +18,7 @@ export function App() {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [service, setService] = useState<AudioService | null>(null);
   const [session, setSession] = useState<ExperienceSession | null>(null);
-  const [version, setVersion] = useState('2.1.1');
+  const [version, setVersion] = useState('');
 
   const phase = useAppStore((state) => state.phase);
   const audioFile = useAppStore((state) => state.audioFile);

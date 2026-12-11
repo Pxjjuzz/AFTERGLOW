@@ -466,3 +466,4 @@
   line-height: 1.7;
   color: #d1cdc6;
 }
+.stage-layout{position:relative}.lyrics-help{position:absolute;z-index:2;bottom:12px;left:12px;right:12px;background:#191918;padding:10px 12px;border-radius:5px;display:flex;align-items:center;gap:10px;font-size:12px}.lyrics-help span{flex:1}.section-title [aria-pressed=true]{background:#eaeaea;color:#101010}.section-title [role=group]{display:flex;gap:4px}

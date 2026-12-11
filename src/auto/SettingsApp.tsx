@@ -45,7 +45,7 @@ export function SettingsApp() {
   const isWindows = platform === 'win32';
   const [tab, setTab] = useState<Tab>(isWindows ? 'auto' : 'manual');
   const [status, setStatus] = useState<AutoStatus | null>(null);
-  const [version, setVersion] = useState('2.1.1');
+  const [version, setVersion] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
