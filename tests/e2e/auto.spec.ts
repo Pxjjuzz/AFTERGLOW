@@ -88,8 +88,8 @@ async function launch(captureAudio = false): Promise<Harness> {
 
 async function openSettings(page: Page): Promise<void> {
   await page.waitForLoadState('domcontentloaded');
-  await expect(page.getByTestId('settings-screen')).toBeVisible();
-  await expect(page.getByTestId('automatic-tab')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Experience'})).toBeVisible();
+  await page.evaluate(()=>window.afterglow.desktop.configure({automatic:true}));
 }
 
 test('automatic mode ignores short sounds, opens on lyrics, syncs visuals, and reopens after a pause', async () => {
@@ -105,7 +105,7 @@ test('automatic mode ignores short sounds, opens on lyrics, syncs visuals, and r
     await expect
       .poll(async () => (await overlayWindow(app))?.visible ?? false, { timeout: 4000 })
       .toBe(false);
-    await expect(settings.getByTestId('auto-current-title')).toContainText('Notification');
+    await expect(settings.locator('footer')).toContainText('Notification');
 
     const overlayPromise = app.waitForEvent('window', { timeout: 20_000 });
     await writeMedia(mediaPath, [playing()]);
@@ -143,7 +143,7 @@ test('automatic mode ignores short sounds, opens on lyrics, syncs visuals, and r
     await expect
       .poll(async () => (await overlayWindow(app))?.visible ?? false, { timeout: 8000 })
       .toBe(false);
-    await expect(settings.getByTestId('settings-screen')).toBeVisible();
+    await expect(settings.getByRole('heading',{name:'Experience'})).toBeVisible();
 
     // A pause/resume clears the dismissal, and the scene comes back without a
     // restart. The fake player is still the same track.
@@ -184,7 +184,7 @@ test('Windows loopback capture starts for the overlay without recording', async 
 
     await writeMedia(mediaPath, [playing()]);
     await waitForOverlay(app);
-    await expect(settings.getByTestId('auto-capture-status')).toContainText('active', {
+    await expect(settings.locator('footer')).toContainText('System audio connected', {
       timeout: 20_000,
     });
 

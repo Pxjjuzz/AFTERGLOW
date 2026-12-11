@@ -155,6 +155,7 @@ export type LyricsStatus =
   | 'not-found'
   | 'disabled'
   | 'error'
+  | 'unsynchronized'
   | 'manual';
 
 export interface AutoTrackInfo {
@@ -190,6 +191,8 @@ export interface AutoStatus {
   currentTrack: AutoTrackInfo | null;
   lyricsStatus: LyricsStatus;
   lyricsMessage: string | null;
+  currentLyrics?: AutoLyricsPayload | null;
+  plainLyrics?: string;
   overlayVisible: boolean;
   lastError: string | null;
   settings: AutoSettings;
@@ -267,8 +270,10 @@ export interface AutoApi {
 }
 
 export interface AfterglowApi {
+  desktop: import('./studio').DesktopApi;
   app: {
     getVersion(): Promise<string>;
+    openSoundSettings(): Promise<void>;
     platform: 'win32' | 'darwin' | 'linux';
   };
   files: {

@@ -156,7 +156,7 @@ function buildWordTimings(words: string[], segments: WordSegment[]): WordTiming[
       if (wordIndex >= words.length) break;
       timings.push({
         text: words[wordIndex] ?? '',
-        startMs: segment.startMs + Math.round((offset / count) * 220),
+        startMs: segment.startMs,
       });
     }
     searchFrom = found + count;

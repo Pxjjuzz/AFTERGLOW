@@ -8,9 +8,13 @@ import {
   powerSaveBlocker,
   screen,
   session,
+  ipcMain,
+  shell,
   type MenuItemConstructorOptions,
 } from 'electron';
 import path from 'node:path';
+import { Desktop } from './desktop';
+import { asset } from './assets';
 import { registerIpc } from './ipc/registerIpc';
 import { registerAutoIpc } from './ipc/registerAutoIpc';
 import {
@@ -52,6 +56,7 @@ let tray: Tray | null = null;
 let store: SettingsStore | null = null;
 let autoSettings: AutoSettingsStore | null = null;
 let engine: AutoEngine | null = null;
+let desktop: Desktop | null = null;
 let quitting = false;
 let blockerId: number | null = null;
 let lastTrayKey = '';
@@ -93,7 +98,7 @@ function rendererPreferences(): Electron.WebPreferences {
   };
 }
 
-function loadRenderer(window: BrowserWindow, mode: 'settings' | 'overlay'): void {
+function loadRenderer(window: BrowserWindow, mode: 'settings' | 'overlay' | 'output'): void {
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
     const url = new URL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
     url.searchParams.set('mode', mode);
@@ -131,7 +136,7 @@ function createSettingsWindow(): BrowserWindow {
     minWidth: 860,
     minHeight: 600,
     show: false,
-    backgroundColor: '#07060B',
+    backgroundColor: '#101010',
     title: 'AFTERGLOW V2',
     autoHideMenuBar: true,
     // Native title bars differ across platforms. Windows and Linux can host the
@@ -141,8 +146,8 @@ function createSettingsWindow(): BrowserWindow {
       ? {
           titleBarStyle: 'hidden' as const,
           titleBarOverlay: {
-            color: '#07060B',
-            symbolColor: '#A49AB8',
+            color: '#101010',
+            symbolColor: '#bbbbbb',
             height: 38,
           },
         }
@@ -160,11 +165,12 @@ function createSettingsWindow(): BrowserWindow {
   guardWebContents(window);
 
   window.once('ready-to-show', () => {
-    if (!startHidden) window.show();
+    if ((!startHidden && !desktop?.options.minimized) || !tray) window.show();
   });
 
   window.on('close', (event) => {
     if (quitting) return;
+    if (!tray || !desktop?.options.closeToTray) { quitApp(); return; }
     event.preventDefault();
     window.hide();
   });
@@ -173,6 +179,8 @@ function createSettingsWindow(): BrowserWindow {
     if (settingsWindow === window) settingsWindow = null;
   });
 
+  const updateVisibility = () => { desktop?.publish(); };
+  window.on('show', updateVisibility).on('hide', updateVisibility).on('minimize', updateVisibility).on('restore', updateVisibility);
   loadRenderer(window, 'settings');
   settingsWindow = window;
   return window;
@@ -361,7 +369,13 @@ function buildTrayMenu(status: AutoStatus | null): Menu {
     })),
   ];
 
+  const ds = desktop?.state();
   const template: MenuItemConstructorOptions[] = [
+    { label: 'Open AfterGlow', click: showSettings },
+    { label: ds?.paused ? 'Resume experience' : 'Pause experience', enabled: ds?.active, click: () => { void desktop?.command('pause'); } },
+    { label: 'Output', submenu: (['wallpaper','overlay'] as const).map(mode => ({ label: mode, type: 'radio' as const, checked: ds?.options.mode === mode, click: () => { void desktop?.configure({ mode }); } })) },
+    { label: ds?.active ? 'Stop experience' : 'Activate experience', click: () => { void desktop?.command(ds?.active ? 'stop' : 'start'); } },
+    { type: 'separator' },
     {
       label: status?.monitoring ? 'Stop automatic mode' : 'Start automatic mode',
       click: () => {
@@ -380,7 +394,9 @@ function buildTrayMenu(status: AutoStatus | null): Menu {
       enabled: Boolean(status?.currentTrack && status.lyricsStatus !== 'searching'),
       click: () => {
         const result = engine?.preview();
-        if (result && !result.ok) showSettings();
+        const payload = engine?.getOverlay();
+        if (result?.ok && payload) showOverlay(payload);
+        else showSettings();
       },
     },
     { type: 'separator' },
@@ -427,7 +443,7 @@ function updateTray(status: AutoStatus | null): void {
 function createTray(): void {
   if (tray) return;
   try {
-    const iconPath = path.join(app.getAppPath(), 'assets', 'icon.png');
+    const iconPath = asset('icon.png');
     let icon = nativeImage.createFromPath(iconPath);
     if (icon.isEmpty()) icon = nativeImage.createEmpty();
     tray = new Tray(icon.resize({ width: 16, height: 16 }));
@@ -516,11 +532,11 @@ async function start(): Promise<void> {
     reducedMotion: false,
     hooks: {
       onStatus: (status) => {
-        broadcast('auto:status', status);
+        broadcast('auto:status', {...status,overlayVisible:!!overlayWindow?.isVisible()});
         updateTray(status);
       },
       onOverlay: (payload) => {
-        if (payload) showOverlay(payload);
+        if (payload && (desktop?.options.automatic || payload.mode === 'manual')) showOverlay(payload);
         else hideOverlayWindow();
         send(settingsWindow, 'auto:overlay', payload);
       },
@@ -559,6 +575,17 @@ async function start(): Promise<void> {
     quit: quitApp,
   });
 
+  desktop = new Desktop(() => settingsWindow, bounds => {
+    const win = new BrowserWindow({ ...bounds, enableLargerThanScreen:true, thickFrame:false, show:false, frame:false, transparent:true, focusable:false, skipTaskbar:true, hasShadow:false, resizable:false, backgroundColor:'#00000000', webPreferences:rendererPreferences() });
+    guardWebContents(win);
+    loadRenderer(win,'output');
+    return win;
+  }, () => { lastTrayKey = ''; updateTray(engine?.getStatus() ?? null); });
+  await desktop.init();
+  ipcMain.handle('app:sound-settings', async event => {
+    if (!isWindows || event.sender !== settingsWindow?.webContents) throw Error('Windows Sound settings are unavailable.');
+    await shell.openExternal('ms-settings:sound');
+  });
   createTray();
   createSettingsWindow();
 
@@ -578,6 +605,7 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
   quitting = true;
+  desktop?.dispose();
   engine?.dispose();
   engine = null;
   tray?.destroy();

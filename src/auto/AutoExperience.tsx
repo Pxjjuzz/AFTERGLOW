@@ -3,7 +3,7 @@ import type { OverlayPayload } from '@shared/ipc';
 import { ConstellationRenderer } from '@/features/constellation/ConstellationRenderer';
 import { parseLrc } from '@/features/lyrics/lrcParser';
 import { LyricTimeline } from '@/features/lyrics/timeline';
-import { useLoopbackCapture } from './useLoopbackCapture';
+
 import { useRemotePlayback } from './useRemotePlayback';
 
 interface AutoExperienceProps {
@@ -35,15 +35,7 @@ export function AutoExperience({ payload }: AutoExperienceProps) {
   }, [payload.lyrics.lrc, payload.track.duration, payload.lyrics.matchedDuration]);
 
   const remote = useRemotePlayback(payload.track);
-  const capture = useLoopbackCapture(Boolean(payload.captureAudio));
-
-  const levels = useCallback(
-    () =>
-      payload.captureAudio && capture.status === 'active'
-        ? capture.levelsRef.current
-        : remote.levelsRef.current,
-    [capture.levelsRef, capture.status, payload.captureAudio, remote.levelsRef],
-  );
+  const levels = useCallback(() => remote.levelsRef.current,[remote.levelsRef]);
 
   const revealControls = useCallback(() => {
     if (!payload.overlayControls) return;

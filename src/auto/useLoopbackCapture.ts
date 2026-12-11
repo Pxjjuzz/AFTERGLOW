@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { CaptureStatus } from '@shared/ipc';
-import { SILENT_SPECTRUM, averageBand, type SpectrumLevels } from '@/lib/spectrum';
+import { averageBand } from '@/lib/spectrum';
+import { silence, type Frame } from '@/studio/scenes';
 
 export interface LoopbackCapture {
   status: CaptureStatus;
   error: string | null;
-  levelsRef: MutableRefObject<SpectrumLevels>;
+  levelsRef: MutableRefObject<Frame>;
 }
 
 function messageOf(error: unknown): string {
   if (error instanceof Error && error.message) return error.message;
-  return 'Windows loopback capture could not start. The overlay will use metadata-only levels.';
+  return 'Windows loopback could not start. Check the default playback device in Sound settings.';
 }
 
 /**
@@ -19,7 +20,8 @@ function messageOf(error: unknown): string {
  * immediately; the audio track is analysed in memory and never recorded.
  */
 export function useLoopbackCapture(enabled: boolean): LoopbackCapture {
-  const levelsRef = useRef<SpectrumLevels>({ ...SILENT_SPECTRUM });
+  const levelsRef = useRef<Frame>({ ...silence });
+  const [revision, setRevision] = useState(0);
   const loopbackSupported = window.afterglow.app.platform === 'win32';
   const [status, setStatus] = useState<CaptureStatus>(() =>
     loopbackSupported ? 'starting' : 'unavailable',
@@ -27,12 +29,12 @@ export function useLoopbackCapture(enabled: boolean): LoopbackCapture {
   const [error, setError] = useState<string | null>(() =>
     loopbackSupported
       ? null
-      : 'Loopback levels are a Windows feature. The overlay will use metadata-only levels.',
+      : 'System audio capture requires Windows.',
   );
 
   useEffect(() => {
     if (!enabled) {
-      levelsRef.current = { ...SILENT_SPECTRUM };
+      levelsRef.current = { ...silence };
       window.afterglow.auto.reportCaptureState({ status: 'off', error: null });
       return;
     }
@@ -43,7 +45,7 @@ export function useLoopbackCapture(enabled: boolean): LoopbackCapture {
     let timer: number | null = null;
 
     if (window.afterglow.app.platform !== 'win32') {
-      levelsRef.current = { ...SILENT_SPECTRUM };
+      levelsRef.current = { ...silence };
       window.afterglow.auto.reportCaptureState({
         status: 'unavailable',
         error: 'Loopback levels are a Windows feature.',
@@ -81,7 +83,7 @@ export function useLoopbackCapture(enabled: boolean): LoopbackCapture {
         if (audioContext.state === 'suspended') await audioContext.resume();
         const source = audioContext.createMediaStreamSource(new MediaStream([audioTrack]));
         const analyser = audioContext.createAnalyser();
-        analyser.fftSize = 512;
+        analyser.fftSize = 2048;
         analyser.smoothingTimeConstant = 0.7;
         source.connect(analyser);
         const data = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
@@ -91,18 +93,24 @@ export function useLoopbackCapture(enabled: boolean): LoopbackCapture {
 
         report('active', null);
 
+        let peak = 0.25, previousBass = 0, envelope = 0;
         timer = window.setInterval(() => {
           analyser.getByteFrequencyData(data);
           const bass = averageBand(data, bin(30), bin(160));
           const mid = averageBand(data, bin(160), bin(2000));
           const treble = averageBand(data, bin(2000), bin(8000));
           const level = Math.min(1, bass * 0.45 + mid * 0.4 + treble * 0.15);
-          levelsRef.current = { level, bass, mid, treble };
+          peak = Math.max(.25, level, peak*.995);
+          const beat = bass-previousBass > Math.max(.035,envelope*.7) ? 1 : levelsRef.current.beat*.74;
+          envelope = envelope*.94+Math.abs(bass-previousBass)*.06;
+          previousBass = bass;
+          const bins = Array.from({length:56},(_,i) => averageBand(data,bin(40*300**(i/56)),bin(40*300**((i+1)/56))+1));
+          levelsRef.current = level < .003 ? {...silence} : { level:level/peak, bass, mid, treble, beat, bins };
           window.afterglow.auto.reportAudioLevel(levelsRef.current);
-        }, 120);
+        }, 48);
 
         audioTrack.addEventListener('ended', () => {
-          report('unavailable', 'Windows loopback ended. The player may have closed or changed device.');
+          if (!cancelled) setRevision(n => n+1);
         });
       } catch (captureError) {
         const detail = messageOf(captureError);
@@ -110,7 +118,10 @@ export function useLoopbackCapture(enabled: boolean): LoopbackCapture {
       }
     })();
 
+    const reconnect = () => setRevision(n => n+1);
+    navigator.mediaDevices.addEventListener('devicechange',reconnect);
     return () => {
+      navigator.mediaDevices.removeEventListener('devicechange',reconnect);
       cancelled = true;
       if (timer !== null) window.clearInterval(timer);
       timer = null;
@@ -120,10 +131,10 @@ export function useLoopbackCapture(enabled: boolean): LoopbackCapture {
         void context.close().catch(() => undefined);
         context = null;
       }
-      levelsRef.current = { ...SILENT_SPECTRUM };
+      levelsRef.current = { ...silence };
       window.afterglow.auto.reportCaptureState({ status: 'off', error: null });
     };
-  }, [enabled]);
+  }, [enabled, revision]);
 
   return {
     status: enabled ? status : 'off',

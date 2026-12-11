@@ -90,6 +90,7 @@ export class AutoEngine {
   private lyricsStatus: LyricsStatus = 'idle';
   private lyricsMessage: string | null = null;
   private lyrics: AutoLyricsPayload | null = null;
+  private plainLyrics = '';
   private manualLyrics: AutoLyricsPayload | null = null;
   private manualLyricsTrackKey: string | null = null;
   private lookupGeneration = 0;
@@ -175,7 +176,7 @@ export class AutoEngine {
     this.settings = { ...next };
     if (!next.enabled) {
       if (this.started) this.stop();
-      else this.hideOverlay();
+      else { this.hideOverlay(); this.emitStatus(); }
       return;
     }
     if (!this.started) this.start();
@@ -366,6 +367,8 @@ export class AutoEngine {
             playing: this.track.playing,
           }
         : null,
+      currentLyrics: this.lyrics,
+      plainLyrics: this.lyricsStatus==='unsynchronized'?this.plainLyrics:'',
       lyricsStatus: this.lyricsStatus,
       lyricsMessage: this.lyricsMessage,
       overlayVisible: this.overlayVisible,
@@ -578,6 +581,8 @@ export class AutoEngine {
           const payload = this.buildPayload();
           if (payload) this.showOverlay(payload);
         }
+      } else if (result.status === 'unsynchronized') {
+        this.lyricsStatus='unsynchronized'; this.plainLyrics=result.text; this.lyricsMessage=result.message;
       } else if (result.status === 'instrumental') {
         this.lyricsStatus = 'not-found';
         this.lyricsMessage = result.message;

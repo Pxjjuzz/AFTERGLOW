@@ -111,6 +111,7 @@ export function sanitizeAutoSettingsPatch(input: unknown): Partial<AutoSettings>
 export class AutoSettingsStore {
   private settings: AutoSettings = { ...DEFAULT_AUTO_SETTINGS };
   private readonly filePath: string;
+  private writes: Promise<void> = Promise.resolve();
 
   constructor(filePath: string) {
     this.filePath = filePath;
@@ -142,7 +143,9 @@ export class AutoSettingsStore {
 
   async save(patch: Partial<AutoSettings>): Promise<AutoSettings> {
     this.settings = sanitizeAutoSettings({ ...this.settings, ...patch });
-    await this.persist();
+    const write = this.writes.then(() => this.persist());
+    this.writes = write.catch(() => undefined);
+    await write;
     return this.get();
   }
 

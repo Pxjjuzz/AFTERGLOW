@@ -53,8 +53,15 @@ const auto: AutoApi = {
 };
 
 const api: AfterglowApi = {
+  desktop: {
+    get: () => ipcRenderer.invoke('desktop:get'),
+    configure: p => ipcRenderer.invoke('desktop:configure',p),
+    command: c => ipcRenderer.invoke('desktop:command',c),
+    subscribe: cb => subscribe('desktop:changed',cb),
+  },
   app: {
     getVersion: () => ipcRenderer.invoke('app:get-version') as Promise<string>,
+    openSoundSettings: () => ipcRenderer.invoke('app:sound-settings'),
     platform: (process.platform as AfterglowApi['app']['platform']) ?? 'win32',
   },
   files: {

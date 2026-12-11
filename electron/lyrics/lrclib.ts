@@ -278,6 +278,8 @@ export class LrclibClient implements LyricsProvider {
 
     const best = pickBestCandidate(query, records);
     if (!best) {
+      const plain = records.filter(r=>r.plainLyrics?.trim() && !r.syncedLyrics).map(record=>({record, score:scoreCandidate(query,record)})).filter(r=>r.score>=.6).sort((a,b)=>b.score-a.score)[0];
+      if(plain) return {status:'unsynchronized',text:plain.record.plainLyrics!.slice(0,200000),message:'LRCLIB supplied lyrics without timestamps.'};
       return {
         status: 'not-found',
         message: 'LRCLIB has no confidently matching timestamped lyrics for this track.',

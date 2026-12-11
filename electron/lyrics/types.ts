@@ -10,6 +10,7 @@ export interface LyricsQuery {
 
 export type LyricsLookupResult =
   | { status: 'ready'; payload: AutoLyricsPayload }
+  | { status: 'unsynchronized'; text: string; message: string }
   | { status: 'instrumental'; message: string }
   | { status: 'not-found'; message: string }
   | { status: 'disabled'; message: string }

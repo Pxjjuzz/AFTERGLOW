@@ -17,8 +17,9 @@ async function isFullscreen(app: ElectronApplication): Promise<boolean> {
 }
 
 async function openManualTab(page: Page): Promise<void> {
-  await expect(page.getByTestId('settings-screen')).toBeVisible();
-  await page.getByTestId('manual-tab').click();
+  await page.getByRole('button',{name:'Settings',exact:true}).click();
+  await page.getByRole('button',{name:'Audio',exact:true}).click();
+  await page.getByRole('button',{name:'Open local audio and LRC player'}).click();
   await expect(page.getByTestId('setup-screen')).toBeVisible();
 }
 
@@ -83,9 +84,11 @@ test('setup, fullscreen experience, keyboard control, and re-entry', async () =>
 
     // No persistent player chrome. The only controls are the temporary pill,
     // which starts concealed and is not a dashboard/player bar.
+    // This section exercises keyboard-only auto-hide while the desktop remains interactive.
+    await page.evaluate(() => window.addEventListener('pointermove',event => event.stopImmediatePropagation(),true));
     const controls = page.getByTestId('temporary-controls');
     await expect(controls).toHaveAttribute('data-visible', 'false');
-    expect(await controls.evaluate((element) => getComputedStyle(element).opacity)).toBe('0');
+    await expect(controls).toHaveCSS('opacity','0');
     await expect(page.locator('[data-testid="setup-screen"]')).toHaveCount(0);
     const visibleStageChildren = await page.evaluate(() =>
       Array.from(document.querySelector('.experience-stage')?.children ?? []).map((child) => ({
@@ -99,6 +102,7 @@ test('setup, fullscreen experience, keyboard control, and re-entry', async () =>
       null,
       'temporary-controls',
     ]);
+
 
     // Space freezes the authoritative audio clock.
     await page.keyboard.press('Space');

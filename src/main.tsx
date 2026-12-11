@@ -15,7 +15,8 @@ import '@fontsource/manrope/latin-600.css';
 
 import '@/styles/index.css';
 import { App } from '@/app/App';
-import { SettingsApp } from '@/auto/SettingsApp';
+import { Studio } from '@/studio/Studio';
+import { Output } from '@/studio/runtime';
 import { OverlayApp } from '@/auto/OverlayApp';
 
 const container = document.getElementById('root');
@@ -28,6 +29,6 @@ const mode = new URLSearchParams(window.location.search).get('mode');
 
 createRoot(container).render(
   <StrictMode>
-    {mode === 'overlay' ? <OverlayApp /> : mode === 'settings' ? <SettingsApp /> : <App />}
+    {mode === 'overlay' ? <OverlayApp /> : mode === 'output' ? <Output /> : mode === 'settings' ? <Studio /> : <App />}
   </StrictMode>,
 );

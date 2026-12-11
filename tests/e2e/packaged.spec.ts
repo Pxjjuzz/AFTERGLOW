@@ -102,12 +102,20 @@ test('packaged Windows build opens, restores files, plays, enters fullscreen, an
     if (!context) throw new Error('The packaged app did not expose a browser context.');
     const pages = context.pages();
     const page: Page =
-      pages.find((candidate) => candidate.url().includes('index.html')) ?? pages[0]!;
+      pages.find((candidate) => candidate.url().includes('index.html')) ?? pages[0] ?? await context.waitForEvent('page');
     await page.waitForLoadState('domcontentloaded');
-    await expect(page.getByTestId('settings-screen')).toBeVisible();
-    await page.getByTestId('manual-tab').click();
+    await page.getByRole('button',{name:'Settings',exact:true}).click();
+    await page.getByRole('button',{name:'Audio',exact:true}).click();
+    await page.getByRole('button',{name:'Open local audio and LRC player'}).click();
     await expect(page.getByTestId('setup-screen')).toBeVisible();
 
+    const wallpaper = await page.evaluate(async()=>{
+      await window.afterglow.desktop.configure({mode:'wallpaper'});
+      return window.afterglow.desktop.command('start');
+    });
+    expect(wallpaper.error).toBe('');
+    expect(wallpaper.active).toBe(true);
+    await page.evaluate(()=>window.afterglow.desktop.command('stop'));
     const selected = await page.evaluate(
       async ({ audio, lyrics }) => {
         const audioResult = await window.afterglow.files.validate('audio', audio);
@@ -125,8 +133,9 @@ test('packaged Windows build opens, restores files, plays, enters fullscreen, an
     // A reload is a realistic cold restore: the recent files come back from
     // the SQLite database inside the packaged app.
     await page.reload();
-    await expect(page.getByTestId('settings-screen')).toBeVisible();
-    await page.getByTestId('manual-tab').click();
+    await page.getByRole('button',{name:'Settings',exact:true}).click();
+    await page.getByRole('button',{name:'Audio',exact:true}).click();
+    await page.getByRole('button',{name:'Open local audio and LRC player'}).click();
     await expect(page.getByTestId('setup-screen')).toBeVisible();
     await expect(page.getByTestId('audio-dropzone')).toContainText('afterglow-sample.wav');
     await expect(page.getByTestId('lyrics-dropzone')).toContainText('First Light');

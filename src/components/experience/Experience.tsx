@@ -203,7 +203,7 @@ export function Experience({ session, service, onExited, onFatalError }: Experie
       tabIndex={-1}
       role="main"
       aria-label="AFTERGLOW constellation lyrics"
-      onPointerMove={() => revealControls()}
+      onPointerMove={event => { if (event.movementX || event.movementY) revealControls(); }}
       onPointerDown={(event) => {
         if ((event.target as Element).closest('[data-temporary-controls="true"]')) return;
         stageRef.current?.focus();

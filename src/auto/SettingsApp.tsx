@@ -13,6 +13,7 @@ const LYRICS_LABEL: Record<LyricsStatus, string> = {
   disabled: 'Online lyrics off',
   error: 'Lyrics lookup failed',
   manual: 'Manual lyrics loaded',
+  unsynchronized: 'Untimed lyrics',
 };
 
 function seconds(ms: number): number {

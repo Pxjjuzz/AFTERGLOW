@@ -1,0 +1,738 @@
+import { useEffect, useState, type ReactNode } from "react";
+import type { DesktopOptions } from "@shared/studio";
+import { App } from "@/app/App";
+import { Stage } from "./Stage";
+import { initialLook, readLook, scenes, type Scene, type Look } from "./scenes";
+import { loadLook, lookKey, useDesktop, useSignal } from "./runtime";
+import "./studio.css";
+import { changeScene } from './transition';
+
+function Range({
+  name,
+  value,
+  min,
+  max,
+  step = 0.05,
+  onChange,
+  unit = "",
+}: {
+  name: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  onChange: (v: number) => void;
+  unit?: string;
+}) {
+  return (
+    <label className="range">
+      <span>
+        {name}
+        <output>
+          {Number(value.toFixed(2))}
+          {unit}
+        </output>
+      </span>
+      <input
+        type="range"
+        aria-label={name}
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(+e.target.value)}
+      />
+    </label>
+  );
+}
+function Row({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <label className="setting-row">
+      <span>{name}</span>
+      {children}
+    </label>
+  );
+}
+function Toggle({
+  name,
+  checked,
+  change,
+}: {
+  name: string;
+  checked: boolean;
+  change: (v: boolean) => void;
+}) {
+  return (
+    <Row name={name}>
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => change(e.target.checked)}
+      />
+    </Row>
+  );
+}
+type Preset = { name: string; look: Look };
+function loadPresets(): Preset[] {
+  try {
+    const data = JSON.parse(localStorage.getItem("studio.presets") ?? "[]");
+    return Array.isArray(data)
+      ? data
+          .filter((p) => p && typeof p.name === "string")
+          .map((p) => ({ name: p.name, look: readLook(p.look) }))
+      : [];
+  } catch {
+    return [];
+  }
+}
+export function Studio() {
+  const [page, setPage] = useState<"Experience" | "Scenes" | "Settings">(
+    "Experience",
+  );
+  const [look, setLook] = useState(loadLook),
+    [candidate, select] = useState<Look>(look);
+  const [inspector, inspect] = useState(false),
+    [manual, setManual] = useState(false);
+  const [presets, setPresets] = useState(loadPresets),
+    [name, setName] = useState("");
+  const [group, setGroup] = useState("General"),
+    [message, notify] = useState(""),
+    [busy, setBusy] = useState(false);
+  const [visible, setVisible] = useState(!document.hidden),
+    [previewPaused, pausePreview] = useState(false);
+  const desktop = useDesktop(),
+    o = desktop?.options;
+  const studioVisible = desktop?.studioVisible ?? visible;
+  const { status, signal, capture } = useSignal(
+    !!desktop?.active && !desktop.paused,
+    studioVisible && !manual && page !== "Settings",
+  );
+  useEffect(() => {
+    const change = () => setVisible(!document.hidden);
+    document.addEventListener("visibilitychange", change);
+    return () => document.removeEventListener("visibilitychange", change);
+  }, []);
+  useEffect(() => {
+    const close = (e: KeyboardEvent) => {
+      if (e.key === "Escape") inspect(false);
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, []);
+  const update = (patch: Partial<Look>) => {
+    const next = readLook({ ...look, ...patch });
+    setLook(next);
+    try {
+      localStorage.setItem(lookKey, JSON.stringify(next));
+    } catch {
+      notify("Preferences could not be saved.");
+    }
+  };
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    notify("");
+    try {
+      await fn();
+    } catch (e) {
+      notify(e instanceof Error ? e.message : "The operation failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const configure = (p: Partial<DesktopOptions>) =>
+    void run(() => window.afterglow.desktop.configure(p));
+  const auto = (
+    p: Parameters<typeof window.afterglow.auto.updateSettings>[0],
+  ) => void run(() => window.afterglow.auto.updateSettings(p));
+  const activate = () =>
+    void run(() =>
+      window.afterglow.desktop.command(desktop?.active ? "stop" : "start"),
+    );
+  const savePreset = () => {
+    const title = name.trim();
+    if (!title) return;
+    const list = [
+      ...presets.filter((p) => p.name !== title),
+      { name: title, look },
+    ];
+    try {
+      localStorage.setItem("studio.presets", JSON.stringify(list));
+      setPresets(list);
+      setName("");
+      notify("Saved " + title + ".");
+    } catch {
+      notify("Preset could not be saved.");
+    }
+  };
+  const go = (p: typeof page) => {
+    setPage(p);
+    setManual(false);
+    notify("");
+    if (p === "Scenes") select(look);
+  };
+  const monitor = (
+    <Row name="Monitor">
+      <select
+        value={o?.monitor ?? 0}
+        onChange={(e) => configure({ monitor: +e.target.value })}
+      >
+        <option value={0}>Primary display</option>
+        {desktop?.monitors.map((d) => (
+          <option key={d.id} value={d.id}>
+            {d.label}
+          </option>
+        ))}
+      </select>
+    </Row>
+  );
+  const display = (
+    <>
+      {monitor}
+      {o?.mode === "overlay" && (
+        <>
+          <Toggle
+            name="Always on top"
+            checked={o.top}
+            change={(top) => configure({ top })}
+          />
+          <Range
+            name="Opacity"
+            min={0.1}
+            max={1}
+            value={o.opacity}
+            onChange={(opacity) => configure({ opacity })}
+          />
+          <Range
+            name="Scale"
+            min={0.1}
+            max={1}
+            value={o.scale}
+            onChange={(scale) => configure({ scale })}
+          />
+          {o.scale < 1 && (
+            <>
+              <Range
+                name="Horizontal position"
+                min={0}
+                max={1}
+                value={o.x}
+                onChange={(x) => configure({ x })}
+              />
+              <Range
+                name="Vertical position"
+                min={0}
+                max={1}
+                value={o.y}
+                onChange={(y) => configure({ y })}
+              />
+            </>
+          )}
+        </>
+      )}
+    </>
+  );
+  const lyricControls = (
+    <>
+      <Toggle
+        name="Show lyrics"
+        checked={look.lyrics}
+        change={(lyrics) => update({ lyrics })}
+      />
+      {look.lyrics && (
+        <>
+          <Row name="Typeface">
+            <select
+              value={look.font}
+              onChange={(e) => update({ font: e.target.value })}
+            >
+              <option>Georgia</option>
+              <option>Segoe UI</option>
+            </select>
+          </Row>
+          <Row name="Alignment">
+            <select
+              value={look.alignment}
+              onChange={(e) =>
+                update({ alignment: e.target.value as Look["alignment"] })
+              }
+            >
+              <option value="left">Left</option>
+              <option value="center">Center</option>
+              <option value="right">Right</option>
+            </select>
+          </Row>
+          <Row name="Line transition">
+            <select
+              value={look.transition}
+              onChange={(e) =>
+                update({ transition: e.target.value as Look["transition"] })
+              }
+            >
+              <option value="fade">Fade</option>
+              <option value="cut">Cut</option>
+            </select>
+          </Row>
+          <Toggle
+            name="Surrounding lines"
+            checked={look.context}
+            change={(context) => update({ context })}
+          />
+          <Range
+            name="Type size"
+            min={2}
+            max={10}
+            step={0.5}
+            value={look.size}
+            onChange={(size) => update({ size })}
+          />
+          <Range
+            name="Vertical position"
+            min={0.1}
+            max={0.9}
+            value={look.position}
+            onChange={(position) => update({ position })}
+          />
+          <Range
+            name="Timing offset"
+            min={-5000}
+            max={5000}
+            step={50}
+            unit=" ms"
+            value={look.offset}
+            onChange={(offset) => update({ offset })}
+          />
+        </>
+      )}
+    </>
+  );
+  const captureLabel =
+    capture.status === "active"
+      ? "System audio connected"
+      : capture.status === "starting"
+        ? "Connecting to system audio"
+        : capture.status === "off"
+          ? "System audio off"
+          : "System audio unavailable";
+  return (
+    <main className={"studio" + (look.reduced ? " reduced" : "")}>
+      <header className="studio-header">
+        <strong className="wordmark">
+          <i aria-hidden="true">≋</i>AfterGlow
+        </strong>
+        <nav aria-label="Main">
+          {(["Experience", "Scenes", "Settings"] as const).map((p) => (
+            <button
+              key={p}
+              aria-current={page === p ? "page" : undefined}
+              onClick={() => go(p)}
+            >
+              {p}
+            </button>
+          ))}
+        </nav>
+      </header>
+      {page === "Experience" && (
+        <section className="experience-workspace">
+          <div className="section-title">
+            <h1>Experience</h1>
+            <button
+              className="text-control"
+              onClick={() => pausePreview(!previewPaused)}
+            >
+              {previewPaused ? "Resume preview" : "Pause preview"}
+            </button>
+          </div>
+          <div className="stage-layout">
+            <div className="stage-wrap">
+              <div className="preview-output" style={o?.mode==='overlay'?{width:o.scale*100+'%',height:o.scale*100+'%',left:(1-o.scale)*o.x*100+'%',top:(1-o.scale)*o.y*100+'%',opacity:o.opacity}:undefined}>
+              <Stage
+                look={look}
+                signal={signal}
+                paused={!studioVisible || previewPaused || desktop?.paused}
+                transparent={o?.mode === "overlay"}
+              /></div>
+            </div>
+            {inspector && (
+              <aside className="inspector">
+                <div className="inspector-head">
+                  <h2>Customize</h2>
+                  <button
+                    aria-label="Close inspector"
+                    title="Close inspector"
+                    onClick={() => inspect(false)}
+                  >
+                    ×
+                  </button>
+                </div>
+                <h3>Visuals</h3>
+                <Range
+                  name="Intensity"
+                  value={look.intensity}
+                  min={0.1}
+                  max={2}
+                  onChange={(intensity) => update({ intensity })}
+                />
+                <Range
+                  name="Motion speed"
+                  value={look.speed}
+                  min={0}
+                  max={2}
+                  onChange={(speed) => update({ speed })}
+                />
+                <Range
+                  name="Sensitivity"
+                  value={look.sensitivity}
+                  min={0.2}
+                  max={3}
+                  onChange={(sensitivity) => update({ sensitivity })}
+                />
+                {look.scene !== "Noir" && (
+                  <Range
+                    name="Palette rotation"
+                    value={look.hue}
+                    min={0}
+                    max={360}
+                    step={1}
+                    unit="°"
+                    onChange={(hue) => update({ hue })}
+                  />
+                )}
+                <details>
+                  <summary>Lyrics</summary>
+                  {lyricControls}
+                </details>
+                <details>
+                  <summary>Output</summary>
+                  {display}
+                </details>
+                <details>
+                  <summary>Presets</summary>
+                  <label>
+                    Preset name
+                    <input
+                      type="text"
+                      maxLength={48}
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                    />
+                  </label>
+                  <button disabled={!name.trim()} onClick={savePreset}>
+                    Save preset
+                  </button>
+                </details>
+                <button
+                  onClick={() => update({ ...initialLook, scene: look.scene })}
+                >
+                  Reset appearance
+                </button>
+              </aside>
+            )}
+          </div>
+          <div className="transport">
+            <div className="scene-caption">
+              <small>Current scene</small>
+              <h2>{look.scene}</h2>
+              <p>{scenes[look.scene]}</p>
+            </div>
+            <button
+              aria-expanded={inspector}
+              onClick={() => inspect(!inspector)}
+            >
+              Customize
+            </button>
+            <div className="activation">
+              <label>
+                Output
+                <select
+                  aria-label="Output"
+                  value={o?.mode ?? "wallpaper"}
+                  onChange={(e) =>
+                    configure({
+                      mode: e.target.value as DesktopOptions["mode"],
+                    })
+                  }
+                >
+                  <option value="wallpaper">Wallpaper</option>
+                  <option value="overlay">Overlay</option>
+                </select>
+              </label>
+              <button
+                className="primary"
+                disabled={
+                  busy || !desktop || window.afterglow.app.platform !== "win32"
+                }
+                onClick={activate}
+              >
+                {busy
+                  ? "Applying…"
+                  : desktop?.active
+                    ? "Stop experience"
+                    : "Activate"}
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+      {page === "Scenes" && (
+        <section className="library workspace-scroll">
+          <div className="section-title">
+            <h1>Scenes</h1>
+            <span>{Object.keys(scenes).length} scenes</span>
+          </div>
+          <div className="audition">
+            <Stage look={candidate} signal={signal} paused={!studioVisible} />
+            <div>
+              <h2>{candidate.scene}</h2>
+              <p>{scenes[candidate.scene]}</p>
+              <button
+                className="primary"
+                onClick={() => {
+                  update(candidate);
+                  go("Experience");
+                }}
+              >
+                Apply scene
+              </button>
+            </div>
+          </div>
+          <div className="scene-list">
+            {(Object.keys(scenes) as Scene[]).map((scene) => (
+              <button
+                key={scene}
+                aria-label={scene}
+                aria-pressed={candidate.scene === scene}
+                onClick={() => changeScene(look.reduced,()=>select({ ...look, scene }))}
+              >
+                <Stage look={{ ...initialLook, scene }} signal={signal} still />
+                <strong>{scene}</strong>
+              </button>
+            ))}
+          </div>
+          {presets.length > 0 && (
+            <>
+              <h2>Saved presets</h2>
+              <div className="preset-list">
+                {presets.map((p) => (
+                  <button key={p.name} onClick={() => changeScene(look.reduced,()=>select(p.look))}>
+                    {p.name}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </section>
+      )}
+      {page === "Settings" && (
+        <section className="settings-pane workspace-scroll">
+          <div className="section-title">
+            <h1>Settings</h1>
+            {manual && (
+              <button onClick={() => setManual(false)}>Back to settings</button>
+            )}
+          </div>
+          {manual ? (
+            <div className="manual-host">
+              <App />
+            </div>
+          ) : (
+            <div className="settings-grid">
+              <nav aria-label="Settings sections">
+                {["General", "Audio", "Lyrics", "Display", "Performance"].map(
+                  (g) => (
+                    <button
+                      key={g}
+                      aria-current={group === g ? "page" : undefined}
+                      onClick={() => setGroup(g)}
+                    >
+                      {g}
+                    </button>
+                  ),
+                )}
+              </nav>
+              <div className="settings-rows">
+                <h2>{group}</h2>
+                {group === "General" && o && (
+                  <>
+                    <Toggle
+                      name="Launch at sign-in"
+                      checked={o.startup}
+                      change={(startup) => configure({ startup })}
+                    />
+                    <Toggle
+                      name="Start minimized"
+                      checked={o.minimized}
+                      change={(minimized) => configure({ minimized })}
+                    />
+                    <Toggle
+                      name="Restore active output at launch"
+                      checked={o.restore}
+                      change={(restore) => configure({ restore })}
+                    />
+                    <Toggle
+                      name="Close to system tray"
+                      checked={o.closeToTray}
+                      change={(closeToTray) => configure({ closeToTray })}
+                    />
+                    <Toggle
+                      name="Open fullscreen when synced lyrics are found"
+                      checked={o.automatic}
+                      change={(automatic) => configure({ automatic })}
+                    />
+                    <Row name="Stop output shortcut">
+                      <select
+                        value={o.shortcut}
+                        onChange={(e) =>
+                          configure({ shortcut: e.target.value })
+                        }
+                      >
+                        {Array.from({ length: 12 }, (_, i) => (
+                          <option key={i}>Control+Alt+F{i + 1}</option>
+                        ))}
+                      </select>
+                    </Row>
+                    <button onClick={() => window.afterglow.auto.quit()}>
+                      Exit AfterGlow
+                    </button>
+                  </>
+                )}
+                {group === "Audio" && (
+                  <>
+                    <p>System mix · Windows default playback device</p>
+                    {window.afterglow.app.platform==='win32' && <button onClick={()=>void run(()=>window.afterglow.app.openSoundSettings())}>Choose playback device in Windows</button>}
+                    <Toggle
+                      name="Capture system audio"
+                      checked={!!status?.settings.captureAudio}
+                      change={(captureAudio) => auto({ captureAudio })}
+                    />
+                    <Toggle
+                      name="Detect playing tracks"
+                      checked={!!status?.settings.enabled}
+                      change={(enabled) => auto({ enabled })}
+                    />
+                    <Row name="Media player">
+                      <select
+                        value={status?.settings.monitoredPlayer ?? ""}
+                        onChange={(e) =>
+                          auto({ monitoredPlayer: e.target.value })
+                        }
+                      >
+                        <option value="">All players</option>
+                        {status?.sessions.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.app}
+                          </option>
+                        ))}
+                      </select>
+                    </Row>
+                    <button onClick={() => setManual(true)}>
+                      Open local audio and LRC player
+                    </button>
+                  </>
+                )}
+                {group === "Lyrics" && (
+                  <>
+                    {lyricControls}
+                    <Toggle
+                      name="Look up lyrics on LRCLIB"
+                      checked={!!status?.settings.onlineLyrics}
+                      change={(onlineLyrics) => auto({ onlineLyrics })}
+                    />
+                    <button
+                      onClick={() =>
+                        void run(async () =>
+                          notify(
+                            (await window.afterglow.auto.importLyrics())
+                              .message,
+                          ),
+                        )
+                      }
+                    >
+                      Import LRC for current track
+                    </button>
+                    <p>
+                      {status?.currentLyrics
+                        ? (/<\d+:\d+/.test(status.currentLyrics.lrc)
+                            ? "Word-synchronized"
+                            : "Line-synchronized") +
+                          " · " +
+                          status.currentLyrics.provider
+                        : status?.lyricsMessage}
+                    </p>
+                    {status?.plainLyrics && (
+                      <details>
+                        <summary>Read unsynchronized lyrics</summary>
+                        <pre>{status.plainLyrics}</pre>
+                      </details>
+                    )}
+                  </>
+                )}
+                {group === "Display" && (
+                  <>
+                    {display}
+                    <Toggle
+                      name="Pause during fullscreen apps"
+                      checked={o?.pauseFullscreen ?? true}
+                      change={(pauseFullscreen) =>
+                        configure({ pauseFullscreen })
+                      }
+                    />
+                  </>
+                )}
+                {group === "Performance" && (
+                  <>
+                    <Row name="Rendering quality">
+                      <select
+                        value={look.custom ? 'custom' : look.density}
+                        onChange={(e) => update(e.target.value==='custom'?{custom:true}:{custom:false,density:+e.target.value})}
+                      >
+                        <option value={0.5}>Eco</option>
+                        <option value={1}>Balanced</option>
+                        <option value={1.5}>High</option><option value="custom">Custom</option>
+                      </select>
+                    </Row>
+                    {look.custom && <Range name="Render detail" min={.5} max={1.5} value={look.density} onChange={density=>update({density})}/>}
+                    <Row name="Frame rate limit">
+                      <select
+                        value={look.fps}
+                        onChange={(e) => update({ fps: +e.target.value })}
+                      >
+                        <option value={30}>30 FPS</option>
+                        <option value={60}>60 FPS</option>
+                      </select>
+                    </Row>
+                    <Toggle
+                      name="Reduce motion"
+                      checked={look.reduced}
+                      change={(reduced) => update({ reduced })}
+                    />
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+      <footer className="studio-status">
+        <span className={"audio-state " + capture.status}>{captureLabel}</span>
+        <span>
+          {status?.currentTrack
+            ? [status.currentTrack.artist, status.currentTrack.title]
+                .filter(Boolean)
+                .join(" / ")
+            : ""}
+        </span>
+        <span role="status">
+          {message ||
+            desktop?.error ||
+            (desktop?.active
+              ? desktop.paused
+                ? "Paused"
+                : o?.mode === "overlay"
+                  ? "Overlay active"
+                  : "Wallpaper active"
+              : "Output inactive")}
+        </span>
+      </footer>
+    </main>
+  );
+}

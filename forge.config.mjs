@@ -7,6 +7,7 @@ import MakerZIP from '@electron-forge/maker-zip';
 export default {
   packagerConfig: {
     asar: true,
+    extraResource: ['./assets'],
     name: 'AfterGlowV2',
     executableName: 'afterglowv2',
     appBundleId: 'com.pxjuzz.afterglowv2',

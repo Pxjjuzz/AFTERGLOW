@@ -1,0 +1,468 @@
+.studio {
+  --line: #30302f;
+  --muted: #aaa9a5;
+  background: #101010;
+  color: #f1f0ec;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  font:
+    14px/1.45 "Segoe UI Variable Text",
+    "Segoe UI",
+    sans-serif;
+  accent-color: #dedbd2;
+}
+.studio button,
+.studio select,
+.studio input[type="text"] {
+  background: #222221;
+  border: 1px solid #444441;
+  border-radius: 5px;
+  padding: 8px 14px;
+  min-height: 36px;
+  color: inherit;
+}
+.studio button,
+.studio select,
+.studio input[type="checkbox"],
+.studio input[type="range"],
+.studio summary {
+  cursor: pointer;
+}
+.studio button:hover,
+.studio select:hover {
+  background: #333331;
+}
+.studio button:active {
+  background: #41413e;
+}
+.studio button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.studio :focus-visible {
+  outline: 2px solid #e8d0b1;
+  outline-offset: 2px;
+}
+.studio .primary {
+  background: #ecebe7;
+  border-color: #ecebe7;
+  color: #151514;
+  font-weight: 650;
+  min-width: 112px;
+}
+.studio .primary:hover {
+  background: white;
+}
+.studio-header {
+  display: flex;
+  align-items: center;
+  gap: 52px;
+  height: 56px;
+  flex: none;
+  border-bottom: 1px solid var(--line);
+  padding: 0 150px 0 30px;
+  -webkit-app-region: drag;
+}
+.wordmark {
+  font-size: 19px;
+  letter-spacing: -0.85px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.wordmark i {
+  font: 34px/1 Georgia;
+  color: #dfd7c9;
+  transform: rotate(-20deg);
+}
+.studio nav {
+  display: flex;
+  gap: 4px;
+  -webkit-app-region: no-drag;
+}
+.studio-header nav {
+  height: 100%;
+}
+.studio nav button {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+  padding: 0 16px;
+}
+.studio nav button[aria-current] {
+  color: #fff;
+  box-shadow: inset 0 -2px #dcd7cd;
+}
+.studio nav button:hover {
+  color: #fff;
+  background: #191918;
+}
+.experience-workspace,
+.workspace-scroll {
+  padding: 20px 30px 0;
+  flex: 1;
+  min-height: 0;
+}
+.experience-workspace {
+  display: flex;
+  flex-direction: column;
+}
+.section-title,
+.inspector-head,
+.transport,
+.activation,
+.stage-layout {
+  display: flex;
+  align-items: center;
+}
+.section-title,
+.inspector-head {
+  justify-content: space-between;
+}
+.section-title {
+  margin-bottom: 14px;
+  min-height: 35px;
+}
+.studio h1,
+.studio h2,
+.studio h3,
+.studio p {
+  margin: 0;
+}
+.studio h1 {
+  font-size: 22px;
+  letter-spacing: -0.7px;
+  font-weight: 600;
+}
+.studio h2 {
+  font-size: 20px;
+  letter-spacing: -0.5px;
+  font-weight: 550;
+}
+.studio h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.studio p,
+.studio small,
+.section-title > span {
+  color: var(--muted);
+}
+.studio small {
+  font-size: 12px;
+}
+.studio .text-control {
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.stage-layout {
+  flex: 1;
+  align-items: stretch;
+  min-height: 0;
+  gap: 14px;
+}
+.stage-wrap,
+.audition {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #36312c;
+  border-radius: 7px;
+  background: #151310;
+}
+.stage-wrap {
+  flex: 1;
+  min-width: 0;
+}
+.studio-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.transport {
+  gap: 16px;
+  min-height: 108px;
+  padding: 16px 0;
+}
+.scene-caption {
+  margin-right: 8px;
+}
+.scene-caption h2 {
+  font-size: 24px;
+  line-height: 1.2;
+}
+.scene-caption p {
+  font-size: 12px;
+  margin-top: 4px;
+}
+.activation {
+  margin-left: auto;
+  gap: 10px;
+  align-items: flex-end;
+}
+.activation label {
+  font-size: 11px;
+  color: var(--muted);
+}
+.activation select {
+  display: block;
+  min-width: 122px;
+  margin-top: 3px;
+  font-size: 14px;
+}
+.activation button {
+  height: 38px;
+}
+.studio-status {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 34px;
+  padding: 5px 30px;
+  border-top: 1px solid var(--line);
+  color: #b4b3ae;
+  font-size: 11px;
+}
+.studio-status span:last-child {
+  margin-left: auto;
+}
+.audio-state:before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  background: #888;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+.audio-state.active:before {
+  background: #a4bc9c;
+}
+.inspector {
+  width: 262px;
+  padding: 14px 16px;
+  overflow: auto;
+  background: #191918;
+  border-radius: 6px;
+  animation: studio-in 0.2s ease-out;
+}
+.inspector-head {
+  margin-bottom: 16px;
+}
+.inspector-head button {
+  font-size: 20px;
+  background: none;
+  border: 0;
+  padding: 0 8px;
+}
+.range {
+  display: block;
+  margin: 12px 0 16px;
+}
+.range span,
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.range output {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.range input {
+  width: 100%;
+  height: 16px;
+  margin-top: 6px;
+}
+.inspector details {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.inspector summary {
+  font-weight: 600;
+}
+.inspector input[type="text"] {
+  width: 100%;
+  margin: 6px 0;
+}
+.workspace-scroll {
+  overflow: auto;
+  padding-bottom: 24px;
+}
+.audition {
+  height: clamp(180px, 36vh, 360px);
+  display: flex;
+}
+.audition canvas {
+  width: 66%;
+}
+.audition > div {
+  padding: 24px;
+  background: #1a1918;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 12px;
+}
+.scene-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 18px;
+  margin: 22px 0;
+}
+.scene-list button {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-align: left;
+}
+.scene-list canvas {
+  aspect-ratio: 1.9;
+  height: auto;
+  background: #110f0d;
+  border: 1px solid #34332f;
+  border-radius: 5px;
+}
+.scene-list strong {
+  display: block;
+  padding-top: 7px;
+  font-weight: 550;
+}
+.scene-list [aria-pressed="true"] canvas {
+  border-color: #daceba;
+}
+.preset-list {
+  display: flex;
+  gap: 8px;
+}
+.settings-grid {
+  display: grid;
+  grid-template-columns: 180px minmax(260px, 620px);
+  gap: 40px;
+  margin-top: 18px;
+}
+.settings-grid nav {
+  flex-direction: column;
+}
+.settings-grid nav button {
+  text-align: left;
+  padding: 10px 14px;
+  border-radius: 4px;
+}
+.settings-grid nav button[aria-current] {
+  box-shadow: none;
+  background: #252523;
+}
+.settings-rows h2 {
+  margin-bottom: 16px;
+}
+.setting-row {
+  min-height: 48px;
+  border-bottom: 1px solid var(--line);
+}
+.setting-row select {
+  max-width: 56%;
+  padding: 4px 8px;
+}
+.setting-row input {
+  width: 17px;
+  height: 17px;
+}
+.settings-rows > button {
+  margin-top: 16px;
+}
+.settings-rows p {
+  margin: 12px 0;
+}
+.studio .manual-host {
+  height: calc(100% - 50px);
+  overflow: auto;
+}
+.output-document,
+.output-document body,
+.output-document #root {
+  background: transparent;
+}
+@keyframes studio-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+.studio.reduced * {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio * {
+    animation: none;
+  }
+}
+@media (max-width: 920px) {
+  .studio-header {
+    gap: 24px;
+  }
+  .experience-workspace,
+  .workspace-scroll {
+    padding: 12px 20px 0;
+  }
+  .transport {
+    gap: 8px;
+  }
+  .scene-caption p {
+    max-width: 240px;
+  }
+  .inspector {
+    width: 228px;
+  }
+  .settings-grid {
+    gap: 20px;
+  }
+}
+.preview-output { position:absolute; inset:0; }
+.scene-surface {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.scene-surface > .studio-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  aspect-ratio: auto;
+}
+.audition > .scene-surface {
+  padding: 0;
+  width: 66%;
+  flex: none;
+  background: none;
+}
+.scene-list .scene-surface {
+  height: auto;
+  aspect-ratio: 1.9;
+  border: 1px solid #34332f;
+  border-radius: 5px;
+}
+.scene-list [aria-pressed="true"] .scene-surface {
+  border-color: #daceba;
+}
+.settings-rows pre {
+  white-space: pre-wrap;
+  font: inherit;
+  line-height: 1.7;
+  color: #d1cdc6;
+}
