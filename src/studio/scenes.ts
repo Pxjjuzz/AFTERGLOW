@@ -17,7 +17,7 @@ export interface Look {
   sensitivity: number;
   hue: number;
   lyrics: boolean;
-  lyricStyle: 'stars'|'lines';
+  lyricStyle: 'stars'|'lines'|'editorial';
   background: boolean;
   size: number;
   offset: number;
@@ -79,7 +79,7 @@ export function readLook(raw: unknown): Look {
   if (o.fps === 60) out.fps = 60;
   if (o.font === "Segoe UI") out.font = o.font;
   if (typeof o.lyrics === "boolean") out.lyrics = o.lyrics;
-  if (o.lyricStyle==='lines')out.lyricStyle='lines';
+  if (o.lyricStyle==='lines'||o.lyricStyle==='editorial')out.lyricStyle=o.lyricStyle;
   if (typeof o.background === "boolean") out.background = o.background;
   if (typeof o.reduced === "boolean") out.reduced = o.reduced;
   return out;

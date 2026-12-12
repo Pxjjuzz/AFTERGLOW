@@ -17,6 +17,12 @@ Run the Windows installer in `dist`, or start `out\AfterGlowV2-win32-x64\aftergl
 - **Settings → Audio → Open local audio and LRC player** opens the offline fullscreen player. Space pauses, arrow keys seek, H reveals playback controls and Escape returns to setup.
 - **Settings → Display** selects a monitor and controls fullscreen-app behavior. **Performance** configures frame rate, detail and reduced motion.
 
+### Editorial lyrics
+
+Choose **Customize → Lyrics → Lyrics style → Editorial — burgundy & mauve** for the reference-inspired kinetic typography. This mode owns its background, including when used as an overlay; other scenes are not rendered behind it. Background hides the words, while Lyrics and Both keep the complete typographic composition. Constellation words and Lines remain available.
+
+Editorial combines tall serif emphasis, outlined words, stacked phrases, script accents, colour inversions and scalloped shapes. Phrase length, emphasis words and a stable song seed determine the sequence, so seeking produces the same composition. Enhanced LRC supplies exact word starts; ordinary LRC uses estimated word pacing. Selecting Editorial sets the frame limit to 60 fps; reduced motion remains respected. Fonts ship with the app. This is procedural choreography inspired by the reference, not a frame-for-frame reproduction of its authored animation.
+
 ## Development
 
 Use Windows x64 and a Node.js version supported by the locked Electron Forge and Vite toolchain (Node 22.12+ or current Node 24 LTS). PowerShell and Explorer provide the Windows bridges. Dependencies install from the repository lockfile.

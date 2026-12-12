@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { Children, cloneElement, isValidElement, useId, useEffect, useState, type ReactNode, type ReactElement, type HTMLAttributes } from "react";
 import type { DesktopOptions } from "@shared/studio";
 import { App } from "@/app/App";
 import { Stage } from "./Stage";
@@ -46,10 +46,11 @@ function Range({
   );
 }
 function Row({ name, children }: { name: string; children: ReactNode }) {
+  const id=useId();
   return (
     <label className="setting-row">
-      <span>{name}</span>
-      {children}
+      <span id={id}>{name}</span>
+      {Children.map(children,child=>isValidElement(child)&&child.type==='select'?cloneElement(child as ReactElement<HTMLAttributes<HTMLSelectElement>>,{'aria-labelledby':id}):child)}
     </label>
   );
 }
@@ -114,6 +115,7 @@ export function Studio() {
   }, []);
   useEffect(() => {
     const close = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || (e.target instanceof Element && e.target.closest('select'))) return;
       if (e.key === "Escape") inspect(false);
     };
     window.addEventListener("keydown", close);
@@ -240,7 +242,8 @@ export function Studio() {
       />
       {look.lyrics && (
         <>
-          <Row name="Lyrics style"><select value={look.lyricStyle} onChange={e=>update({lyricStyle:e.target.value as Look['lyricStyle']})}><option value="stars">Constellation words</option><option value="lines">Lines</option></select></Row>
+          <Row name="Lyrics style"><select aria-label="Lyrics style" value={look.lyricStyle} onChange={e=>update({lyricStyle:e.target.value as Look['lyricStyle'],...(e.target.value==='editorial'?{fps:60}:{})})}><option value="stars">Constellation words</option><option value="lines">Lines</option><option value="editorial">Editorial — burgundy & mauve</option></select></Row>
+          {look.lyricStyle==='editorial'?<p className="style-note">A complete typographic scene with its own background. Layouts follow each phrase and repeat consistently for a song. Word pacing is estimated unless your lyrics include word timestamps.</p>:<>
           <Row name="Typeface">
             <select
               value={look.font}
@@ -293,6 +296,7 @@ export function Studio() {
             value={look.position}
             onChange={(position) => update({ position })}
           />
+          </>}
           <Range
             name="Timing offset"
             min={-5000}
@@ -374,6 +378,7 @@ export function Studio() {
                   </button>
                 </div>
                 <h3>Visuals</h3>
+                {look.lyricStyle==='editorial'?<p className="style-note">Editorial controls its own palette, typography and motion. Choose another lyrics style to use the scene controls.</p>:<>
                 <Range
                   name="Intensity"
                   value={look.intensity}
@@ -406,6 +411,7 @@ export function Studio() {
                     onChange={(hue) => update({ hue })}
                   />
                 )}
+                </>}
                 <details>
                   <summary>Lyrics</summary>
                   {lyricControls}
@@ -440,8 +446,8 @@ export function Studio() {
           <div className="transport">
             <div className="scene-caption">
               <small>Current scene</small>
-              <h2>{look.scene}</h2>
-              <p>{scenes[look.scene]}</p>
+              <h2>{look.lyricStyle==='editorial'?'Editorial':look.scene}</h2>
+              <p>{look.lyricStyle==='editorial'?'Burgundy, mauve and phrase-led kinetic typography.':scenes[look.scene]}</p>
             </div>
             <button
               aria-expanded={inspector}

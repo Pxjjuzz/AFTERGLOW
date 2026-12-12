@@ -467,3 +467,30 @@
   color: #d1cdc6;
 }
 .stage-layout{position:relative}.lyrics-help{position:absolute;z-index:2;bottom:12px;left:12px;right:12px;background:#191918;padding:10px 12px;border-radius:5px;display:flex;align-items:center;gap:10px;font-size:12px}.lyrics-help span{flex:1}.section-title [aria-pressed=true]{background:#eaeaea;color:#101010}.section-title [role=group]{display:flex;gap:4px}
+.style-note { color: #bdb4af; font-size: 12px; line-height: 1.65; margin: 12px 0 20px; }
+/* Native keyboard navigation and accessibility, with a styled Chromium picker. */
+@supports (appearance: base-select) {
+  select, select::picker(select) { appearance: base-select; }
+  select { display: inline-flex; align-items: center; gap: 12px; border-radius: 8px; text-align: left; }
+  select::picker(select) {
+    background: #252322;
+    color: #f2ece5;
+    border: 1px solid #62574f;
+    border-radius: 10px;
+    padding: 6px;
+    margin-block: 6px;
+    box-shadow: 0 12px 32px #0008;
+    max-height: 320px;
+    overflow-y: auto;
+  }
+  select::picker-icon { color: #c2afa1; transition: rotate 160ms ease; }
+  select:open::picker-icon { rotate: 180deg; }
+  select option { padding: 10px 12px; border-radius: 6px; gap: 12px; font-size: 13px; }
+  select option:hover, select option:focus { background: #49403a; color: #fff7ed; outline: none; }
+  select option:checked { background: #3c332d; color: #f3d5b5; }
+  select option::checkmark { color: #e8c39e; }
+}
+
+.studio .activation select { display: flex; }
+.studio .inspector .setting-row:has(select) { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 12px 0; }
+.studio .inspector .setting-row select { max-width: 100%; width: 100%; }
