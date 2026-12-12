@@ -17,6 +17,10 @@ Run the Windows installer in `dist`, or start `out\AfterGlowV2-win32-x64\aftergl
 - **Settings → Audio → Open local audio and LRC player** opens the offline fullscreen player. Space pauses, arrow keys seek, H reveals playback controls and Escape returns to setup.
 - **Settings → Display** selects a monitor and controls fullscreen-app behavior. **Performance** configures frame rate, detail and reduced motion.
 
+### Automatic Hindi romanization
+
+Hindi lyrics written in Devanagari are automatically displayed in Romanized Hindi across lyric styles, imported files, online lyrics and the local player. For example, `तुमसे करता हूँ प्यार` becomes `tumse karta hoon pyaar`. Conversion runs offline using the bundled [gomanize engine](https://github.com/budhash/gomanize); it does not translate the words. Timestamps and original lyric files remain intact. English and already Romanized lyrics remain unchanged. Hindi pronunciation rules are used for Devanagari text; regional names and other languages using the same script can have different preferred spellings.
+
 ### Editorial lyrics
 
 Choose **Customize → Lyrics → Lyrics style → Editorial — burgundy & mauve** for the reference-inspired kinetic typography. This mode owns its background, including when used as an overlay; other scenes are not rendered behind it. Background hides the words, while Lyrics and Both keep the complete typographic composition. Constellation words and Lines remain available.

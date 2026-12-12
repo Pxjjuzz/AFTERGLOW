@@ -76,13 +76,15 @@ test('packaged Windows build opens, restores files, plays, enters fullscreen, an
   const userData = await mkdtemp(path.join(tmpdir(), 'afterglowv2-packaged-'));
   const port = await freePort();
   const mediaPath=path.join(userData,'sessions.json');
+  const hindiPath=path.join(userData,'hindi.lrc');
+  await writeFile(hindiPath,'[00:00.00]तुमसे करता हूँ प्यार\n[00:40.00]मेरे दिल में तुम हो');
   await writeFile(path.join(userData,'auto-settings.json'),JSON.stringify({enabled:false,onlineLyrics:false,captureAudio:false}));
   await writeFile(mediaPath,JSON.stringify({sessions:[{id:'test-player',app:'test-player',title:'First Light',artist:'AfterGlow',album:'Sample',status:'playing',position:5,duration:48}]}));
   const child = spawn(
     executablePath,
     [`--remote-debugging-port=${port}`, `--user-data-dir=${userData}`],
     {
-      env: { ...process.env, AFTERGLOWV2_USER_DATA: userData, AFTERGLOWV2_FAKE_MEDIA:mediaPath, AFTERGLOWV2_FAKE_LYRICS:lyricsPath },
+      env: { ...process.env, AFTERGLOWV2_USER_DATA: userData, AFTERGLOWV2_FAKE_MEDIA:mediaPath, AFTERGLOWV2_FAKE_LYRICS:hindiPath },
       stdio: ['ignore', 'pipe', 'pipe'],
     },
   );
@@ -109,12 +111,12 @@ test('packaged Windows build opens, restores files, plays, enters fullscreen, an
     await page.waitForLoadState('domcontentloaded');
     await page.getByRole('button',{name:'Lyrics',exact:true}).click();
     await expect(page.getByTestId('star-lyrics')).toBeVisible();
-    await expect(page.getByTestId('active-lyric')).not.toHaveText('');
+    await expect(page.getByTestId('active-lyric')).toHaveText('tumse karta hoon pyaar');
     await page.evaluate(()=>window.afterglow.desktop.configure({mode:'overlay',pauseFullscreen:false}));
     await page.getByRole('button',{name:'Activate',exact:true}).click();
     await expect.poll(()=>context.pages().some(p=>p.url().includes('mode=output'))).toBe(true);
     const output=context.pages().find(p=>p.url().includes('mode=output'))!;
-    await expect(output.getByTestId('active-lyric')).not.toHaveText('');
+    await expect(output.getByTestId('active-lyric')).toHaveText('tumse karta hoon pyaar');
     await output.screenshot({path:test.info().outputPath('packaged-star-lyrics.png')});
     await page.getByRole('button',{name:'Background',exact:true}).click();
     await expect(output.getByTestId('star-lyrics')).toHaveCount(0);

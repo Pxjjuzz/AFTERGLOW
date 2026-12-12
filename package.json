@@ -1,7 +1,7 @@
 {
   "name": "afterglowv2",
   "productName": "AfterGlowV2",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "description": "Audio-reactive scenes, synchronized lyrics, live wallpapers and transparent overlays for Windows.",
   "author": "AFTERGLOW",
   "license": "MIT",
@@ -25,6 +25,7 @@
     "generate:sample": "node scripts/generate-sample.mjs"
   },
   "dependencies": {
+    "@budhash/gomanize": "1.2.1",
     "@fontsource/cormorant-garamond": "^5.3.0",
     "@fontsource/inter": "^5.3.0",
     "@fontsource/manrope": "^5.3.0",

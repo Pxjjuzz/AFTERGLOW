@@ -19,6 +19,7 @@ import { App } from '@/app/App';
 import { Studio } from '@/studio/Studio';
 import { Output } from '@/studio/runtime';
 import { OverlayApp } from '@/auto/OverlayApp';
+import { initRomanizer } from '@/features/lyrics/initRomanizer';
 
 const container = document.getElementById('root');
 
@@ -28,8 +29,15 @@ if (!container) {
 
 const mode = new URLSearchParams(window.location.search).get('mode');
 
-createRoot(container).render(
+void initRomanizer().catch(error => {
+  console.error('Hindi romanization initialization failed', error);
+  const notice = document.createElement('div');
+  notice.setAttribute('role', 'alert');
+  notice.textContent = 'Hindi romanization could not load. Restart AfterGlow or reinstall the latest version. Original lyrics will be shown.';
+  notice.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999;background:#3c2020;color:#fff;padding:12px;font:14px sans-serif';
+  document.body.append(notice);
+}).then(() => createRoot(container).render(
   <StrictMode>
     {mode === 'overlay' ? <OverlayApp /> : mode === 'output' ? <Output /> : mode === 'settings' ? <Studio /> : <App />}
   </StrictMode>,
-);
+));

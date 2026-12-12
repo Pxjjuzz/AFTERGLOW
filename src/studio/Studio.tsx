@@ -6,6 +6,7 @@ import { initialLook, readLook, scenes, type Scene, type Look } from "./scenes";
 import { loadLook, lookKey, useDesktop, useSignal } from "./runtime";
 import "./studio.css";
 import { changeScene } from './transition';
+import { romanizeHindi } from '@/features/lyrics/romanizeHindi';
 
 function Range({
   name,
@@ -676,7 +677,7 @@ export function Studio() {
                     {status?.plainLyrics && (
                       <details>
                         <summary>Read unsynchronized lyrics</summary>
-                        <pre>{status.plainLyrics}</pre>
+                        <pre>{romanizeHindi(status.plainLyrics)}</pre>
                       </details>
                     )}
                   </>

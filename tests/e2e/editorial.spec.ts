@@ -8,7 +8,7 @@ test('editorial has visible lyrics, its own background, persistence and keyboard
   const media=path.join(profile,'media.json');
   const lrc=path.join(profile,'lyrics.lrc');
   await writeFile(media,JSON.stringify({sessions:[{id:'Test.exe',app:'Test.exe',title:'Test Song',artist:'Test',album:'',status:'paused',position:4,duration:120}]}));
-  await writeFile(lrc,'[00:00.00]Hold the light\n[00:05.00]A quieter little moment\n[00:10.00]Stay');
+  await writeFile(lrc,'[00:00.00]तुमसे करता हूँ प्यार\n[00:05.00]A quieter little moment\n[00:10.00]Stay');
   await writeFile(path.join(profile,'auto-settings.json'),JSON.stringify({enabled:true,onlineLyrics:true,captureAudio:false,pauseBehavior:'keep',entryDelayMs:0}));
   const app=await _electron.launch({args:['.'],env:{...process.env,AFTERGLOWV2_USER_DATA:profile,AFTERGLOWV2_FAKE_MEDIA:media,AFTERGLOWV2_FAKE_LYRICS:lrc}});
   try {
@@ -20,7 +20,7 @@ test('editorial has visible lyrics, its own background, persistence and keyboard
     await expect(page.getByTestId('editorial-lyrics')).toBeVisible();
     await expect(page.getByTestId('star-lyrics')).toHaveCount(0);
     await expect(page.locator('.scene-surface canvas')).toHaveCount(1);
-    await expect(page.getByTestId('active-lyric')).toHaveText('Hold the light');
+    await expect(page.getByTestId('active-lyric')).toHaveText('tumse karta hoon pyaar');
     await expect(picker).toHaveCSS('appearance','base-select');
     await picker.click();
     await page.screenshot({path:test.info().outputPath('editorial-picker.png')});
@@ -41,6 +41,6 @@ test('editorial has visible lyrics, its own background, persistence and keyboard
     await page.getByRole('button',{name:'Both',exact:true}).click();
     await page.reload();
     await expect(page.getByTestId('editorial-lyrics')).toBeVisible();
-    await expect(page.getByTestId('active-lyric')).toHaveText('Hold the light');
+    await expect(page.getByTestId('active-lyric')).toHaveText('tumse karta hoon pyaar');
   } finally {await app.close();await rm(profile,{recursive:true,force:true});}
 });

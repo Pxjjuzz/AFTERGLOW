@@ -1,6 +1,7 @@
 /** Standard LRC plus optional enhanced word timestamps (`<mm:ss.xx>`). */
 
 import { chunkCjkRun, isCjkText, splitTextRuns } from './text';
+import { romanizeHindi } from './romanizeHindi';
 
 export interface LrcMetadata {
   title?: string;
@@ -290,10 +291,11 @@ export function parseLrc(source: string): LrcParseResult {
     id: `line-${index}-${entry.startMs}`,
     index,
     startMs: entry.startMs + fileOffsetMs,
-    text: entry.text,
-    words: entry.words,
+    text: romanizeHindi(entry.text),
+    words: entry.words.map(romanizeHindi),
     wordTimings: entry.wordTimings.map((timing) => ({
       ...timing,
+      text: romanizeHindi(timing.text),
       startMs: timing.startMs + fileOffsetMs,
     })),
     sourceLines: entry.sourceLines,
