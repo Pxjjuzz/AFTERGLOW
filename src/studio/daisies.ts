@@ -71,40 +71,105 @@ function paperGrain(c:CanvasRenderingContext2D,w:number,h:number) {
   c.fillStyle=pattern;c.fillRect(0,0,w,h);
 }
 
+// Only the background uses this decorrelated sampler; lyric-card placement is unchanged.
+const meadowNoise=(seed:number,i:number)=>{
+  let n=Math.imul(seed^(i+1),0x45d9f3b);n=Math.imul(n^(n>>>16),0x45d9f3b);
+  return ((n^(n>>>16))>>>0)/4294967296;
+};
+
+export function groundHeight(x:number,layer:number,arrangement:number) {
+  return .82+layer*.065-Math.sin(x*5.5+arrangement*.9+layer)*.025;
+}
+
+export function gardenPlants(plan:GardenPlan,w:number,h:number,time:number,reduced:boolean) {
+  const unit=Math.min(w,h*1.6),clock=reduced?0:time/1000;
+  return Array.from({length:plan.flowers+12},(_,i)=>{
+    const layer=i%3, n=meadowNoise(plan.seed,i), row=Math.floor(i/3);
+    // Stratification avoids accidental piles of flowers while retaining song variation.
+    const count=Math.ceil((plan.flowers+12-layer)/3);
+    const x=w*(.035+.93*(row+.2+n*.6)/count);
+    const rootY=h*(groundHeight(x/w,layer,plan.arrangement)+.008);
+    const edge=Math.abs(x/w-.5)>.32;
+    const height=h*((edge?.2:.10)+meadowNoise(plan.seed,i+60)*(edge?.19:.07))*(.7+layer*.15);
+    const wind=reduced?0:Math.sin(clock*.85+x/w*4)*unit*.008+Math.sin(clock*1.3+i)*unit*.002;
+    const lean=(meadowNoise(plan.seed,i+90)-.5)*height*.24;
+    const tipX=x+lean+wind,tipY=rootY-height;
+    return {layer,rootX:x,rootY,tipX,tipY,controlX:x+lean*.35+wind*.25,controlY:rootY-height*.58,
+      radius:Math.min(unit*(.012+layer*.006+meadowNoise(plan.seed,i+120)*.006),height*.22),
+      rotation:Math.atan2(tipX-x,height)*.5,index:i};
+  });
+}
+
+function skyDetails(c:CanvasRenderingContext2D,w:number,h:number,plan:GardenPlan,clock:number,reduced:boolean) {
+  const unit=Math.min(w,h*1.6);
+  // Slow, overlapping paper clouds occupy the upper margin, away from the words.
+  for(let i=0;i<3;i++) {
+    const x=w*(.15+i*.31)+Math.sin(clock*.09+i)*w*.025,y=h*(.12+(i%2)*.08);
+    c.save();c.translate(x,y);c.fillStyle=plan.mood==='night'?'#54726855':'#fff9e885';
+    c.beginPath();c.moveTo(-unit*.075,0);
+    c.bezierCurveTo(-unit*.095,-unit*.025,-unit*.035,-unit*.035,-unit*.026,-unit*.018);
+    c.bezierCurveTo(-unit*.025,-unit*.06,unit*.039,-unit*.057,unit*.045,-unit*.023);
+    c.bezierCurveTo(unit*.08,-unit*.034,unit*.1,-unit*.005,unit*.075,0);
+    c.closePath();c.fill();c.restore();
+  }
+  if(plan.mood==='night') {
+    for(let i=0;i<14;i++) {
+      const x=w*meadowNoise(plan.seed,i+500),y=h*(.72+meadowNoise(plan.seed,i+520)*.19);
+      c.save();c.globalAlpha*=reduced?.6:.5+.35*Math.sin(clock*1.4+i);
+      c.fillStyle='#f8df94';c.beginPath();c.arc(x,y+(reduced?0:Math.sin(clock+i)*h*.01),unit*.002,0,tau);c.fill();
+      c.restore();
+    }
+  }else if(plan.mood!=='rain') {
+    for(let i=0;i<2;i++) {
+      const x=w*(i?.86:.14)+Math.sin(clock*.3+i*2)*w*.035;
+      const y=h*(.28+Math.sin(clock*.45+i)*.045);
+      c.save();c.translate(x,y);c.rotate(Math.sin(clock*.4+i)*.2);
+      const wing=reduced?.8:.25+.75*Math.abs(Math.sin(clock*3+i));
+      c.fillStyle=i?'#ba815c':'#d5ac56';
+      for(const side of [-1,1]){c.save();c.scale(side*wing,1);c.beginPath();c.moveTo(0,0);c.bezierCurveTo(unit*.018,-unit*.026,unit*.029,unit*.003,0,unit*.008);c.fill();c.restore();}
+      c.strokeStyle=plan.palette.ink;c.lineWidth=1;c.beginPath();c.moveTo(0,-unit*.004);c.lineTo(0,unit*.01);c.stroke();c.restore();
+    }
+  }
+}
+
 function garden(c:CanvasRenderingContext2D,w:number,h:number,plan:GardenPlan,time:number,reduced:boolean,pulse:number) {
   const {palette,seed,arrangement}=plan;
   const unit=Math.min(w,h*1.6);
   const clock=reduced?0:time/1000;
   c.fillStyle=palette.paper;c.fillRect(0,0,w,h);
-  // Overlapping, uneven paper hills leave a quiet centre for the lyric cards.
-  for(let layer=0;layer<3;layer++) {
-    c.beginPath();c.moveTo(0,h);
-    for(let i=0;i<=12;i++) {
-      const x=w*i/12,y=h*(.9+layer*.035)-Math.sin(i*.65+layer)*h*.025;
-      c.lineTo(x,y);
-    }
-    c.lineTo(w,h);c.closePath();c.fillStyle=layer===0?palette.hill:layer===1?palette.light:palette.leaf;c.fill();
-  }
   c.fillStyle=plan.mood==='night'?'#f2e4b5':'#edcb7655';
   c.beginPath();c.arc(w*.82,h*.16,unit*.045,0,tau);c.fill();
   if(plan.mood==='night') {
     c.fillStyle=palette.paper;c.beginPath();c.arc(w*.835,h*.145,unit*.04,0,tau);c.fill();
   }
-  for(let i=0;i<plan.flowers;i++) {
-    const n=noise(seed,i), side=i%2===0?-1:1;
-    let x=w*(.025+n*.95), y=h*(.79+noise(seed,i+80)*.18);
-    if(arrangement===1 || i<8) { x=w*(side===-1?.035+noise(seed,i+30)*.13:.835+noise(seed,i+30)*.13); y=h*(.18+noise(seed,i+60)*.75); }
-    if(arrangement===2 && i>=8) x=w*(.15+n*.7);
-    const r=unit*(.021+noise(seed,i+100)*.024);
-    const sway=Math.sin(clock*.7+i*1.9)*unit*.007;
-    const tipX=x+sway,tipY=y;
-    const stemLength=h*(.12+noise(seed,i+40)*.19);
-    c.strokeStyle=palette.leaf;c.lineWidth=Math.max(2,unit*.003);
-    c.beginPath();c.moveTo(x,h>y+stemLength?y+stemLength:h*1.04);
-    c.quadraticCurveTo(x-side*r*.8,y+r*2,tipX,tipY);c.stroke();
-    for(let j=0;j<3;j++) leaf(c,x+(j%2?sway*.5:0),y+r*(1.3+j*.9),r*(1.1+j*.1),j%2?-.55:Math.PI+.4,j%2?palette.light:palette.leaf);
-    const bloom=reduced?1:.92+.08*Math.sin(clock*.55+i)+pulse*.04;
-    daisy(c,tipX,tipY,r,(n-.5)*.7+Math.sin(clock*.45+i)*.07,bloom,palette.center);
+  skyDetails(c,w,h,plan,clock,reduced);
+  const plants=gardenPlants(plan,w,h,time,reduced);
+  for(let layer=0;layer<3;layer++) {
+    const soil=layer===0?palette.hill:layer===1?palette.light:palette.leaf;
+    c.beginPath();c.moveTo(0,h);
+    for(let i=0;i<=48;i++)c.lineTo(w*i/48,h*groundHeight(i/48,layer,arrangement));
+    c.lineTo(w,h);c.closePath();c.fillStyle=soil;c.fill();
+    // Plants are painted between soil layers: nearer beds occlude distant roots.
+    for(const p of plants.filter(plant=>plant.layer===layer)) {
+      c.strokeStyle=layer===2?'#304a35':palette.leaf;c.lineWidth=Math.max(1.2,unit*(.0015+layer*.0004));
+      c.beginPath();c.moveTo(p.rootX,p.rootY);c.quadraticCurveTo(p.controlX,p.controlY,p.tipX,p.tipY);c.stroke();
+      for(let j=0;j<3;j++) {
+        const t=.2+j*.19,inv=1-t;
+        const x=inv*inv*p.rootX+2*inv*t*p.controlX+t*t*p.tipX;
+        const y=inv*inv*p.rootY+2*inv*t*p.controlY+t*t*p.tipY;
+        leaf(c,x,y,p.radius*(1.2-j*.13),(j%2?-.55:Math.PI+.5)+p.rotation,j%2?palette.light:palette.leaf);
+      }
+      const bloom=reduced?1:.97+.025*Math.sin(clock*.7+p.index)+pulse*.025;
+      daisy(c,p.tipX,p.tipY,p.radius,p.rotation,bloom,palette.center);
+      // Small anchored grass fans hide each stem's cut end inside the bed.
+      for(let j=0;j<3;j++)leaf(c,p.rootX,p.rootY,unit*(.012+j*.003),-2.5+j*.7,layer===2?palette.light:palette.leaf);
+    }
+    // Clover and grass provide depth between the larger flower stems.
+    for(let i=0;i<22;i++) {
+      const x=w*(i+.5)/22, y=h*(groundHeight(x/w,layer,arrangement)+.018);
+      const breeze=reduced?0:Math.sin(clock*.85+x/w*4)*.08;
+      leaf(c,x,y,unit*(.009+meadowNoise(seed,i+layer*100)*.01),-1.9+breeze,layer===2?palette.light:palette.leaf);
+    }
   }
   if(plan.mood==='rain') {
     c.strokeStyle='#577c6a35';c.lineWidth=2;

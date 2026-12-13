@@ -1,8 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { gardenPlan } from '@/studio/daisies';
+import { gardenPlan, gardenPlants, groundHeight } from '@/studio/daisies';
 import { readLook } from '@/studio/scenes';
 
 describe('lyric-driven paper garden',()=>{
+  it('keeps every root in its soil bed while the flower heads sway',()=>{
+    for(const [w,h] of [[1280,720],[720,1280],[860,400]]) {
+      const plan=gardenPlan('love in the meadow',42);
+      const a=gardenPlants(plan,w!,h!,0,false),b=gardenPlants(plan,w!,h!,2300,false);
+      a.forEach((plant,i)=>{
+        expect(plant.rootY).toBeGreaterThan(h!*groundHeight(plant.rootX/w!,plant.layer,plan.arrangement));
+        expect(plant.rootY).toBeLessThan(h!);
+        expect(plant.tipY-plant.radius).toBeGreaterThan(0);
+        expect(plant.tipY).toBeLessThan(plant.rootY);
+        expect([b[i]!.rootX,b[i]!.rootY]).toEqual([plant.rootX,plant.rootY]);
+      });
+      expect(a.map(p=>p.tipX)).not.toEqual(b.map(p=>p.tipX));
+      expect(gardenPlants(plan,w!,h!,0,true)).toEqual(gardenPlants(plan,w!,h!,2300,true));
+    }
+  });
   it('responds to English and Romanized Hindi lyric imagery',()=>{
     expect(gardenPlan('rain is falling',1).mood).toBe('rain');
     expect(gardenPlan('raat mein tanha',1).mood).toBe('night');

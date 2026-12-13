@@ -27,6 +27,8 @@ Select **Customize → Lyrics → Daisies — paper-cut garden** for animated wh
 
 ![Daisy paper-cut garden with Romanized Hindi lyrics](docs/daisies-preview.png)
 
+The garden has three overlapping soil beds with fixed flower roots and attached leaves. Paper clouds drift overhead, butterflies visit warm scenes, and fireflies appear at night. Wind bends the plants while their bases stay planted; the paper-cut lyric treatment remains unchanged.
+
 ### Editorial lyrics
 
 Choose **Customize → Lyrics → Lyrics style → Editorial — burgundy & mauve** for the reference-inspired kinetic typography. This mode owns its background, including when used as an overlay; other scenes are not rendered behind it. Background hides the words, while Lyrics and Both keep the complete typographic composition. Constellation words and Lines remain available.
