@@ -310,36 +310,44 @@
   align-items: flex-start;
   gap: 12px;
 }
-.scene-list {
+.lyric-type-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
   margin: 22px 0;
 }
-.scene-list button {
-  background: transparent;
-  border: 0;
-  padding: 0;
+.lyric-type-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px 18px;
   text-align: left;
 }
-.scene-list canvas {
-  aspect-ratio: 1.9;
-  height: auto;
-  background: #110f0d;
-  border: 1px solid #34332f;
-  border-radius: 5px;
-}
-.scene-list strong {
-  display: block;
-  padding-top: 7px;
+.lyric-type-card strong {
   font-weight: 550;
 }
-.scene-list [aria-pressed="true"] canvas {
+.lyric-type-card p {
+  font-size: 12.5px;
+}
+.lyric-type-card[aria-pressed="true"] {
   border-color: #daceba;
+  background: #2b2926;
+}
+.lyric-type-current {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #daceba;
+}
+.lyrics-type-controls-title {
+  margin-top: 6px;
 }
 .preset-list {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+  margin-top: 10px;
 }
 .settings-grid {
   display: grid;
@@ -450,15 +458,6 @@
   width: 66%;
   flex: none;
   background: none;
-}
-.scene-list .scene-surface {
-  height: auto;
-  aspect-ratio: 1.9;
-  border: 1px solid #34332f;
-  border-radius: 5px;
-}
-.scene-list [aria-pressed="true"] .scene-surface {
-  border-color: #daceba;
 }
 .settings-rows pre {
   white-space: pre-wrap;

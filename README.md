@@ -10,8 +10,8 @@ Run the Windows installer in `dist`, or start `out\AfterGlowV2-win32-x64\aftergl
 
 ## Use the studio
 
-- **Scenes** lets you audition Flux, Constellation, Pulse, Bloom, Spectrum, Noir and Echo. Apply a scene to update the active output.
-- **Customize** edits the current scene in place. Save a named preset for reuse in Scenes. Use the Output section to position or scale a click-through overlay while the studio remains interactive.
+- **Lyrics type** switches between Constellation words, Lines, Editorial and Daisies in one click, with a live preview and the lyric controls (typeface, size, position, timing) underneath.
+- **Customize** edits the current look in place, including the background scene (Flux, Constellation, Pulse, Bloom, Spectrum, Noir and Echo). Save a named preset and reapply it from Customize → Presets. Use the Output section to position or scale a click-through overlay while the studio remains interactive.
 - **Settings → Audio** controls capture and media-session detection. Use Windows Sound settings to change the monitored default playback endpoint.
 - **Settings → Lyrics** controls LRCLIB lookup, timing, type and position. Import a local LRC against the current media session. Matched plain text can be read in Settings. The stage follows line timestamps or enhanced LRC word timestamps.
 - **Settings → Audio → Open local audio and LRC player** opens the offline fullscreen player. Space pauses, arrow keys seek, H reveals playback controls and Escape returns to setup.
@@ -23,7 +23,7 @@ Hindi lyrics written in Devanagari are automatically displayed in Romanized Hind
 
 ### Daisy paper-cut garden
 
-Select **Customize → Lyrics → Daisies — paper-cut garden** for animated white daisies, layered greenery and lyrics on torn-paper cards. This is a complete scene with its own background. English and Romanized Hindi cues for love, rain and night select warmer, cooler or moonlit palettes; phrase structure and a stable song seed vary the flower arrangement. Word arrivals gently accent the blooms. Seeking back recreates the same garden and word positions. Reduced motion removes swaying and card movement; Background hides the words while keeping the garden.
+Select **Lyrics type → Daisies — paper-cut garden** for animated white daisies, layered greenery and lyrics on torn-paper cards. This is a complete scene with its own background. English and Romanized Hindi cues for love, rain and night select warmer, cooler or moonlit palettes; phrase structure and a stable song seed vary the flower arrangement. Word arrivals gently accent the blooms. Seeking back recreates the same garden and word positions. Reduced motion removes swaying and card movement; Background hides the words while keeping the garden.
 
 ![Daisy paper-cut garden with Romanized Hindi lyrics](docs/daisies-preview.png)
 
@@ -31,7 +31,7 @@ The garden has three overlapping soil beds with fixed flower roots and attached 
 
 ### Editorial lyrics
 
-Choose **Customize → Lyrics → Lyrics style → Editorial — burgundy & mauve** for the reference-inspired kinetic typography. This mode owns its background, including when used as an overlay; other scenes are not rendered behind it. Background hides the words, while Lyrics and Both keep the complete typographic composition. Constellation words and Lines remain available.
+Choose **Lyrics type → Editorial — burgundy & mauve** for the reference-inspired kinetic typography. This mode owns its background, including when used as an overlay; other scenes are not rendered behind it. Background hides the words, while Lyrics and Both keep the complete typographic composition. Constellation words and Lines remain available.
 
 Editorial combines tall serif emphasis, outlined words, stacked phrases, script accents, colour inversions and scalloped shapes. Phrase length, emphasis words and a stable song seed determine the sequence, so seeking produces the same composition. Enhanced LRC supplies exact word starts; ordinary LRC uses estimated word pacing. Selecting Editorial sets the frame limit to 60 fps; reduced motion remains respected. Fonts ship with the app. This is procedural choreography inspired by the reference, not a frame-for-frame reproduction of its authored animation.
 

@@ -5,7 +5,7 @@ import path from "node:path";
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
-test("scene audition, presets, Windows output and resource sample", async () => {
+test("scene and lyrics type selection, presets, Windows output and resource sample", async () => {
   const profile = await mkdtemp(path.join(tmpdir(), "afterglow-studio-"));
   const app = await _electron.launch({
     args: ["."],
@@ -26,7 +26,7 @@ test("scene audition, presets, Windows output and resource sample", async () => 
     await page.getByLabel("Preset name").fill("Copper");
     await page.getByRole("button", { name: "Save preset" }).click();
     await page.getByRole("button", { name: "Close inspector" }).click();
-    await page.getByRole("button", { name: "Scenes", exact: true }).click();
+    await page.getByRole("button", { name: "Customize", exact: true }).click();
     for (const name of [
       "Constellation",
       "Pulse",
@@ -35,19 +35,25 @@ test("scene audition, presets, Windows output and resource sample", async () => 
       "Noir",
       "Echo",
     ]) {
-      await page
-        .locator(".scene-list button")
-        .filter({ hasText: name })
-        .click();
-      await expect(page.locator(".audition h2")).toHaveText(name);
+      await page.getByLabel("Scene", { exact: true }).selectOption(name);
+      await expect(page.getByRole("heading", { name })).toBeVisible();
     }
-    await page.getByRole("button", { name: "Apply scene" }).click();
-    await expect(page.getByRole("heading", { name: "Echo" })).toBeVisible();
     await page.reload();
     await expect(page.getByRole("heading", { name: "Echo" })).toBeVisible();
-    await page.getByRole("button", { name: "Scenes", exact: true }).click();
+    await page.getByRole("button", { name: "Customize", exact: true }).click();
+    await page.getByText("Presets", { exact: true }).click();
     await page.getByRole("button", { name: "Copper", exact: true }).click();
-    await page.getByRole("button", { name: "Apply scene" }).click();
+    await expect(page.getByRole("heading", { name: "Flux" })).toBeVisible();
+    await page.getByRole("button", { name: "Close inspector" }).click();
+    await page.getByRole("button", { name: "Lyrics type", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Lyrics type" })).toBeVisible();
+    await page
+      .getByRole("button", { name: "Editorial — burgundy & mauve", exact: true })
+      .click();
+    await expect(page.getByTestId("editorial-lyrics")).toBeVisible();
+    await page.getByRole("button", { name: "Constellation words", exact: true }).click();
+    await expect(page.getByTestId("star-lyrics")).toBeVisible();
+    await page.getByRole("button", { name: "Experience", exact: true }).click();
     await page.evaluate(()=>window.afterglow.desktop.configure({pauseFullscreen:false}));
     await page.getByLabel("Output", { exact: true }).selectOption("overlay");
     await page.getByRole("button", { name: "Activate", exact: true }).click();

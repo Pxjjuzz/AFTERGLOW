@@ -5,8 +5,36 @@ import { Stage } from "./Stage";
 import { initialLook, readLook, scenes, type Scene, type Look } from "./scenes";
 import { loadLook, lookKey, useDesktop, useSignal } from "./runtime";
 import "./studio.css";
-import { changeScene } from './transition';
 import { romanizeHindi } from '@/features/lyrics/romanizeHindi';
+
+const lyricTypes: Array<{
+  value: Look["lyricStyle"];
+  name: string;
+  description: string;
+}> = [
+  {
+    value: "stars",
+    name: "Constellation words",
+    description:
+      "Words scattered as stars over the scene, lit one by one as they are sung.",
+  },
+  {
+    value: "lines",
+    name: "Lines",
+    description: "One line at a time, centred over the background scene.",
+  },
+  {
+    value: "editorial",
+    name: "Editorial — burgundy & mauve",
+    description: "Phrase-led kinetic typography with its own background.",
+  },
+  {
+    value: "daisies",
+    name: "Daisies — paper-cut garden",
+    description:
+      "Layered daisies, greenery and paper-cut words choreographed to each phrase.",
+  },
+];
 
 function Range({
   name,
@@ -88,13 +116,14 @@ function loadPresets(): Preset[] {
   }
 }
 export function Studio() {
-  const [page, setPage] = useState<"Experience" | "Scenes" | "Settings">(
+  const [page, setPage] = useState<"Experience" | "Lyrics type" | "Settings">(
     "Experience",
   );
-  const [look, setLook] = useState(loadLook),
-    [candidate, select] = useState<Look>(look);
+  const [look, setLook] = useState(loadLook);
   const lyricScene=look.lyricStyle==='editorial'||look.lyricStyle==='daisies';
   const lyricSceneName=look.lyricStyle==='daisies'?'Daisy paper-cut':'Editorial';
+  const currentLyricType =
+    lyricTypes.find((type) => type.value === look.lyricStyle) ?? lyricTypes[0]!;
   const [inspector, inspect] = useState(false),
     [manual, setManual] = useState(false);
   const [presets, setPresets] = useState(loadPresets),
@@ -133,6 +162,12 @@ export function Studio() {
       notify("Preferences could not be saved.");
     }
   };
+  const setLyricStyle = (lyricStyle: Look["lyricStyle"]) =>
+    update({
+      lyricStyle,
+      lyrics: true,
+      ...(["editorial", "daisies"].includes(lyricStyle) ? { fps: 60 } : {}),
+    });
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
     notify("");
@@ -173,7 +208,6 @@ export function Studio() {
     setPage(p);
     setManual(false);
     notify("");
-    if (p === "Scenes") select(look);
   };
   const monitor = (
     <Row name="Monitor">
@@ -236,7 +270,7 @@ export function Studio() {
       )}
     </>
   );
-  const lyricControls = (
+  const lyricControls = (showStyle = true) => (
     <>
       <Toggle
         name="Show lyrics"
@@ -245,7 +279,7 @@ export function Studio() {
       />
       {look.lyrics && (
         <>
-          <Row name="Lyrics style"><select aria-label="Lyrics style" value={look.lyricStyle} onChange={e=>update({lyricStyle:e.target.value as Look['lyricStyle'],...(['editorial','daisies'].includes(e.target.value)?{fps:60}:{})})}><option value="stars">Constellation words</option><option value="lines">Lines</option><option value="editorial">Editorial — burgundy & mauve</option><option value="daisies">Daisies — paper-cut garden</option></select></Row>
+          {showStyle && <Row name="Lyrics style"><select aria-label="Lyrics style" value={look.lyricStyle} onChange={e=>setLyricStyle(e.target.value as Look['lyricStyle'])}><option value="stars">Constellation words</option><option value="lines">Lines</option><option value="editorial">Editorial — burgundy & mauve</option><option value="daisies">Daisies — paper-cut garden</option></select></Row>}
           {lyricScene?<p className="style-note">{look.lyricStyle==='daisies'?'Layered daisies, greenery and paper-cut words. Lyric cues shape the garden palette and layout.':'A complete typographic scene with its own background.'} Layouts repeat consistently for a song. Word pacing is estimated unless your lyrics include word timestamps.</p>:<>
           <Row name="Typeface">
             <select
@@ -328,7 +362,7 @@ export function Studio() {
           <i aria-hidden="true">≋</i>AfterGlow
         </strong>
         <nav aria-label="Main">
-          {(["Experience", "Scenes", "Settings"] as const).map((p) => (
+          {(["Experience", "Lyrics type", "Settings"] as const).map((p) => (
             <button
               key={p}
               aria-current={page === p ? "page" : undefined}
@@ -382,6 +416,19 @@ export function Studio() {
                 </div>
                 <h3>Visuals</h3>
                 {lyricScene?<p className="style-note">{lyricSceneName} controls its own background, typography and motion. Choose another lyrics style to use the scene controls.</p>:<>
+                <Row name="Scene">
+                  <select
+                    aria-label="Scene"
+                    value={look.scene}
+                    onChange={(e) => update({ scene: e.target.value as Scene })}
+                  >
+                    {(Object.keys(scenes) as Scene[]).map((scene) => (
+                      <option key={scene} value={scene}>
+                        {scene}
+                      </option>
+                    ))}
+                  </select>
+                </Row>
                 <Range
                   name="Intensity"
                   value={look.intensity}
@@ -417,7 +464,7 @@ export function Studio() {
                 </>}
                 <details>
                   <summary>Lyrics</summary>
-                  {lyricControls}
+                  {lyricControls()}
                 </details>
                 <details>
                   <summary>Output</summary>
@@ -437,6 +484,15 @@ export function Studio() {
                   <button disabled={!name.trim()} onClick={savePreset}>
                     Save preset
                   </button>
+                  {presets.length > 0 && (
+                    <div className="preset-list">
+                      {presets.map((p) => (
+                        <button key={p.name} onClick={() => update(p.look)}>
+                          {p.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </details>
                 <button
                   onClick={() => update({ ...initialLook, scene: look.scene })}
@@ -491,53 +547,43 @@ export function Studio() {
           </div>
         </section>
       )}
-      {page === "Scenes" && (
+      {page === "Lyrics type" && (
         <section className="library workspace-scroll">
           <div className="section-title">
-            <h1>Scenes</h1>
-            <span>{Object.keys(scenes).length} scenes</span>
+            <h1>Lyrics type</h1>
+            <span>{lyricTypes.length} types</span>
           </div>
           <div className="audition">
-            <Stage look={candidate} signal={signal} paused={!studioVisible} />
+            <Stage look={look} signal={signal} paused={!studioVisible} />
             <div>
-              <h2>{candidate.scene}</h2>
-              <p>{scenes[candidate.scene]}</p>
-              <button
-                className="primary"
-                onClick={() => {
-                  update(candidate);
-                  go("Experience");
-                }}
-              >
-                Apply scene
-              </button>
+              <h2>{currentLyricType.name}</h2>
+              <p>{currentLyricType.description}</p>
+              <p className="style-note">
+                Pick a type below and it applies straight away. Layouts repeat
+                consistently for a song. Word pacing is estimated unless your
+                lyrics include word timestamps.
+              </p>
             </div>
           </div>
-          <div className="scene-list">
-            {(Object.keys(scenes) as Scene[]).map((scene) => (
+          <div className="lyric-type-list" role="group" aria-label="Lyrics type">
+            {lyricTypes.map((type) => (
               <button
-                key={scene}
-                aria-label={scene}
-                aria-pressed={candidate.scene === scene}
-                onClick={() => changeScene(look.reduced,()=>select({ ...look, scene }))}
+                key={type.value}
+                className="lyric-type-card"
+                aria-label={type.name}
+                aria-pressed={look.lyricStyle === type.value}
+                onClick={() => setLyricStyle(type.value)}
               >
-                <Stage look={{ ...initialLook, scene }} signal={signal} still />
-                <strong>{scene}</strong>
+                <strong>{type.name}</strong>
+                <p>{type.description}</p>
+                {look.lyricStyle === type.value && (
+                  <span className="lyric-type-current">Current</span>
+                )}
               </button>
             ))}
           </div>
-          {presets.length > 0 && (
-            <>
-              <h2>Saved presets</h2>
-              <div className="preset-list">
-                {presets.map((p) => (
-                  <button key={p.name} onClick={() => changeScene(look.reduced,()=>select(p.look))}>
-                    {p.name}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
+          <h2 className="lyrics-type-controls-title">Lyrics controls</h2>
+          {lyricControls(false)}
         </section>
       )}
       {page === "Settings" && (
@@ -649,7 +695,7 @@ export function Studio() {
                 )}
                 {group === "Lyrics" && (
                   <>
-                    {lyricControls}
+                    {lyricControls()}
                     <Toggle
                       name="Look up lyrics on LRCLIB"
                       checked={!!status?.settings.onlineLyrics}
