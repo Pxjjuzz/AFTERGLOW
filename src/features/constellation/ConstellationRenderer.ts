@@ -70,12 +70,14 @@ interface EdgeBar {
   band: 'bass' | 'mid' | 'treble' | 'level';
 }
 
-interface WordHandoff {
+interface TravelSegment {
   from: { x: number; y: number };
   control: { x: number; y: number };
   to: { x: number; y: number };
-  startedAt: number;
-  duration: number;
+  /** Raw 0..1 progress through the active word's window, before easing. */
+  progress: number;
+  /** True when resting on the final word (from == to == that word). */
+  resting: boolean;
 }
 
 const STAGE_TINT = '232, 98, 44';
@@ -94,11 +96,6 @@ function clamp(value: number, min = 0, max = 1): number {
 function smoothstep(value: number): number {
   const x = clamp(value);
   return x * x * (3 - 2 * x);
-}
-
-function easeInOutCubic(value: number): number {
-  const x = clamp(value);
-  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 }
 
 function mixChannel(a: number, b: number, t: number): number {
@@ -246,8 +243,7 @@ export class ConstellationRenderer {
   private introStarted = false;
   private wordEnergy: number[] = [];
   private energyComposition: Composition | null = null;
-  private lastActiveWord = -1;
-  private handoffs: WordHandoff[] = [];
+  private travel: TravelSegment | null = null;
   private animationDelta = 0.016;
   private resizeObserver: ResizeObserver | null = null;
   private pointer = { x: 0, y: 0, targetX: 0, targetY: 0 };
@@ -507,8 +503,7 @@ export class ConstellationRenderer {
     this.lineIndex = frame.lineIndex;
     this.currentComposition = frame.line ? this.buildComposition(frame.line) : null;
     this.energyComposition = null;
-    this.lastActiveWord = -1;
-    this.handoffs = [];
+    this.travel = null;
 
     const reduced = this.config.reducedMotion || seek;
     const duration = reduced ? 0.18 : 0.82;
@@ -955,62 +950,90 @@ export class ConstellationRenderer {
     return 0.12 + word.reveal * 0.18;
   }
 
-  private spawnHandoff(
-    from: { x: number; y: number },
-    to: { x: number; y: number },
-    now: number,
-    fromIndex: number,
-    toIndex: number,
-  ): void {
+  /**
+   * Absolute start time (query clock) of a word in the current line.
+   * Enhanced LRC supplies exact word starts; estimated lines reuse the
+   * weighted windows from LyricTimeline so the travelling light and the
+   * active-word highlighting agree on every boundary.
+   */
+  private wordStartMs(frame: TimelineFrame, index: number): number | null {
+    const line = frame.line;
+    if (!line) return null;
+    const timing = line.wordTimings[index];
+    if (
+      line.wordTimings.length === line.words.length &&
+      timing &&
+      Number.isFinite(timing.startMs)
+    ) {
+      return timing.startMs;
+    }
+    const sequential = this.config.timeline.wordReveal === 'sequential';
+    const weights = line.words.map((word) =>
+      sequential ? Math.max(2, word.length) : 1,
+    );
+    const total = weights.reduce((sum, weight) => sum + weight, 0) || 1;
+    let walked = 0;
+    for (let i = 0; i < index; i += 1) walked += weights[i] ?? 0;
+    return line.startMs + (walked / total) * 0.78 * line.durationMs;
+  }
+
+  /**
+   * The light's current leg: from the active word to the next one, over
+   * exactly the active word's own duration. Speed therefore adapts per leg
+   * (distance / word time) and the light lands on the next word at the
+   * moment it activates — no idle pause, no fixed-duration hop. Derived
+   * purely from the frame, so seeks land on the right leg automatically.
+   * On the final word it simply rests there until the line changes.
+   */
+  private updateTravel(frame: TimelineFrame | null, points: { x: number; y: number }[]): void {
+    this.travel = null;
+    if (!frame?.line || this.config.reducedMotion || this.config.style === 'ember') return;
+    const activeIndex = frame.words.findIndex((word) => word.active);
+    if (activeIndex < 0) return;
+    const from = points[activeIndex];
+    if (!from) return;
+    const nextIndex = activeIndex + 1;
+    const to = points[nextIndex];
+    if (!to) {
+      this.travel = { from, to: from, control: from, progress: 0, resting: true };
+      return;
+    }
+    const startCurrent = this.wordStartMs(frame, activeIndex);
+    const startNext = this.wordStartMs(frame, nextIndex);
+    let progress = 0;
+    if (startCurrent !== null && startNext !== null && startNext > startCurrent) {
+      progress = clamp((frame.queryTimeMs - startCurrent) / (startNext - startCurrent));
+    }
     const dx = to.x - from.x;
     const dy = to.y - from.y;
     const distance = Math.max(1, Math.hypot(dx, dy));
-    const direction = (fromIndex + toIndex) % 2 === 0 ? 1 : -1;
+    const direction = (activeIndex + nextIndex) % 2 === 0 ? 1 : -1;
     const bend = Math.min(150, distance * 0.18) * direction;
-    this.handoffs.push({
+    this.travel = {
       from,
       to,
       control: {
         x: (from.x + to.x) / 2 - (dy / distance) * bend,
         y: (from.y + to.y) / 2 + (dx / distance) * bend,
       },
-      startedAt: now,
-      duration: clamp(320 + distance * 0.24, 360, 640),
-    });
-    if (this.handoffs.length > 3) this.handoffs.shift();
+      progress,
+      resting: false,
+    };
   }
 
   private updateWordAnimations(
     composition: Composition,
     frame: TimelineFrame | null,
     points: { x: number; y: number }[],
-    now: number,
   ): void {
     if (this.energyComposition !== composition) {
       this.energyComposition = composition;
       this.wordEnergy = composition.nodes.map((_, index) =>
         this.targetEnergy(frame?.words[index]),
       );
-      this.lastActiveWord = frame?.words.findIndex((word) => word.active) ?? -1;
     }
 
-    const activeIndex = frame?.words.findIndex((word) => word.active) ?? -1;
-    if (activeIndex !== this.lastActiveWord) {
-      const previousIndex = this.lastActiveWord;
-      this.lastActiveWord = activeIndex;
-      if (
-        !this.lastSeek &&
-        !this.config.reducedMotion &&
-        this.config.style !== 'ember' &&
-        previousIndex >= 0 &&
-        activeIndex >= 0 &&
-        Math.abs(activeIndex - previousIndex) <= 2
-      ) {
-        const from = points[previousIndex];
-        const to = points[activeIndex];
-        if (from && to) this.spawnHandoff(from, to, now, previousIndex, activeIndex);
-      }
-    }
+    this.updateTravel(frame, points);
 
     const targets = composition.nodes.map((_, index) =>
       this.targetEnergy(frame?.words[index]),
@@ -1024,112 +1047,104 @@ export class ConstellationRenderer {
       const current = this.wordEnergy[index] ?? target;
       return current + (target - current) * factor;
     });
-
-    this.handoffs = this.handoffs.filter(
-      (handoff) => now - handoff.startedAt < handoff.duration + 220,
-    );
   }
 
-  private drawHandoffs(now: number, compositionAlpha: number): void {
-    if (this.handoffs.length === 0 || compositionAlpha <= 0.01) return;
+  private drawTraveler(now: number, compositionAlpha: number): void {
+    const travel = this.travel;
+    if (!travel || compositionAlpha <= 0.01) return;
+    const alpha = clamp(compositionAlpha);
     const context = this.context;
     context.save();
     context.globalCompositeOperation = 'lighter';
     context.lineCap = 'round';
     context.lineJoin = 'round';
 
-    for (const handoff of this.handoffs) {
-      const elapsed = Math.max(0, now - handoff.startedAt);
-      const t = clamp(elapsed / handoff.duration);
-      const eased = easeInOutCubic(t);
-      const life = 1 - smoothstep(clamp((t - 0.62) / 0.38));
-      const alpha = compositionAlpha * life;
-      if (alpha <= 0.01) continue;
-      const head = quadraticPoint(handoff.from, handoff.control, handoff.to, eased);
-
-      const trace = (end: number): void => {
-        context.beginPath();
-        const steps = Math.max(2, Math.ceil(26 * end));
-        for (let step = 0; step <= steps; step += 1) {
-          const point = quadraticPoint(
-            handoff.from,
-            handoff.control,
-            handoff.to,
-            (end * step) / steps,
-          );
-          if (step === 0) context.moveTo(point.x, point.y);
-          else context.lineTo(point.x, point.y);
-        }
-      };
-
-      trace(eased);
-      context.strokeStyle = `rgba(${STAGE_TINT},${clamp(0.3 * alpha)})`;
-      context.lineWidth = 5;
-      context.shadowColor = `rgba(${STAGE_TINT},${clamp(0.7 * alpha)})`;
-      context.shadowBlur = 16;
-      context.stroke();
-
-      trace(eased);
-      context.strokeStyle = `rgba(255, 236, 220,${clamp(0.82 * alpha)})`;
-      context.lineWidth = 1.05;
-      context.shadowBlur = 7;
-      context.stroke();
-
-      // The whole route is sketched faintly from the first frame, so the
-      // path between the two words stays legible between beats.
-      context.save();
-      context.shadowBlur = 0;
-      trace(1);
-      context.strokeStyle = `rgba(232, 98, 44, ${clamp(0.14 * alpha)})`;
-      context.lineWidth = 0.7;
-      context.stroke();
-      context.restore();
-
-      // The head is a small comet with a fading tail of motes.
-      const glowRadius = 26 + 8 * Math.sin(now * 0.012);
-      const glow = context.createRadialGradient(
-        head.x,
-        head.y,
-        0,
-        head.x,
-        head.y,
-        glowRadius,
-      );
+    const drawGlowAt = (x: number, y: number, scale = 1): void => {
+      const glowRadius = (26 + 8 * Math.sin(now * 0.012)) * scale;
+      const glow = context.createRadialGradient(x, y, 0, x, y, glowRadius);
       glow.addColorStop(0, `rgba(255,255,255,${clamp(0.92 * alpha)})`);
       glow.addColorStop(0.28, `rgba(${EDGE_CORE},${clamp(0.55 * alpha)})`);
       glow.addColorStop(1, `rgba(${STAGE_TINT},0)`);
       context.fillStyle = glow;
-      context.fillRect(
-        head.x - glowRadius,
-        head.y - glowRadius,
-        glowRadius * 2,
-        glowRadius * 2,
-      );
+      context.fillRect(x - glowRadius, y - glowRadius, glowRadius * 2, glowRadius * 2);
+    };
 
-      for (let index = 1; index <= 5; index += 1) {
-        const trail = quadraticPoint(
-          handoff.from,
-          handoff.control,
-          handoff.to,
-          Math.max(0, eased - index * 0.026),
+    // Resting on the final word: a steady glow until the line changes.
+    if (travel.resting) {
+      drawGlowAt(travel.from.x, travel.from.y, 0.9);
+      context.restore();
+      return;
+    }
+
+    const p = travel.progress;
+    // Mostly linear with softened ends, so the light keeps flowing through
+    // each word instead of stopping there and setting off again.
+    const eased = clamp(0.45 * p + 0.55 * smoothstep(p));
+    const head = quadraticPoint(travel.from, travel.control, travel.to, eased);
+
+    const trace = (end: number): void => {
+      context.beginPath();
+      const steps = Math.max(2, Math.ceil(26 * end));
+      for (let step = 0; step <= steps; step += 1) {
+        const point = quadraticPoint(
+          travel.from,
+          travel.control,
+          travel.to,
+          (end * step) / steps,
         );
-        context.globalAlpha = clamp((0.36 - index * 0.055) * alpha);
-        context.fillStyle = `rgb(${EDGE_CORE})`;
-        context.beginPath();
-        context.arc(trail.x, trail.y, Math.max(0.7, 2.1 - index * 0.28), 0, Math.PI * 2);
-        context.fill();
+        if (step === 0) context.moveTo(point.x, point.y);
+        else context.lineTo(point.x, point.y);
       }
-      context.globalAlpha = 1;
+    };
 
-      // A soft ring blooms at the destination as the comet lands.
-      if (t > 0.52) {
-        const ringT = clamp((t - 0.52) / 0.48);
-        context.strokeStyle = `rgba(${EDGE_CORE},${clamp((1 - ringT) * 0.42 * alpha)})`;
-        context.lineWidth = 1.2;
-        context.beginPath();
-        context.arc(handoff.to.x, handoff.to.y, 8 + ringT * 36, 0, Math.PI * 2);
-        context.stroke();
-      }
+    trace(eased);
+    context.strokeStyle = `rgba(${STAGE_TINT},${clamp(0.3 * alpha)})`;
+    context.lineWidth = 5;
+    context.shadowColor = `rgba(${STAGE_TINT},${clamp(0.7 * alpha)})`;
+    context.shadowBlur = 16;
+    context.stroke();
+
+    trace(eased);
+    context.strokeStyle = `rgba(255, 236, 220,${clamp(0.82 * alpha)})`;
+    context.lineWidth = 1.05;
+    context.shadowBlur = 7;
+    context.stroke();
+
+    // The whole route is sketched faintly ahead of the light, so the path
+    // to the next word stays legible while it is still travelling.
+    context.save();
+    context.shadowBlur = 0;
+    trace(1);
+    context.strokeStyle = `rgba(232, 98, 44, ${clamp(0.14 * alpha)})`;
+    context.lineWidth = 0.7;
+    context.stroke();
+    context.restore();
+
+    // The head is a small comet with a fading tail of motes.
+    drawGlowAt(head.x, head.y);
+
+    for (let index = 1; index <= 5; index += 1) {
+      const at = eased - index * 0.026;
+      if (at < 0) continue;
+      const trail = quadraticPoint(travel.from, travel.control, travel.to, at);
+      context.globalAlpha = clamp((0.36 - index * 0.055) * alpha);
+      context.fillStyle = `rgb(${EDGE_CORE})`;
+      context.beginPath();
+      context.arc(trail.x, trail.y, Math.max(0.7, 2.1 - index * 0.28), 0, Math.PI * 2);
+      context.fill();
+    }
+    context.globalAlpha = 1;
+
+    // A soft ring gathers at the destination as the light arrives —
+    // which is the moment the next word activates.
+    if (p > 0.7) {
+      const ringT = clamp((p - 0.7) / 0.3);
+      const ringAlpha = (1 - ringT) * clamp(ringT * 4) * 0.42 * alpha;
+      context.strokeStyle = `rgba(${EDGE_CORE},${clamp(ringAlpha)})`;
+      context.lineWidth = 1.2;
+      context.beginPath();
+      context.arc(travel.to.x, travel.to.y, 8 + ringT * 36, 0, Math.PI * 2);
+      context.stroke();
     }
 
     context.restore();
@@ -1153,7 +1168,7 @@ export class ConstellationRenderer {
       return this.nodePosition(composition, node, options.drift, word);
     });
     if (!options.previous) {
-      this.updateWordAnimations(composition, frame, points, options.now);
+      this.updateWordAnimations(composition, frame, points);
     }
 
     if (composition.style === 'ember') {
@@ -1185,7 +1200,7 @@ export class ConstellationRenderer {
       this.drawEdge(from, to, progress, edgeAlpha, options.previous ? 0.75 : 1);
     }
 
-    if (!options.previous) this.drawHandoffs(options.now, options.alpha);
+    if (!options.previous) this.drawTraveler(options.now, options.alpha);
 
     for (let index = 0; index < composition.nodes.length; index += 1) {
       const node = composition.nodes[index];
@@ -1408,7 +1423,7 @@ export class ConstellationRenderer {
     this.motes = [];
     this.edgeBars = [];
     this.spectrum = { ...SILENT_SPECTRUM };
-    this.handoffs = [];
+    this.travel = null;
     this.wordEnergy = [];
     this.energyComposition = null;
     this.context.clearRect(0, 0, this.width, this.height);
