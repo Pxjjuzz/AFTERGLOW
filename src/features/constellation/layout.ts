@@ -54,10 +54,10 @@ export interface CompositionRequest {
   seedOffset?: number;
 }
 
-const SAFE_MARGIN_X = 48;
-const SAFE_MARGIN_TOP = 92;
-const SAFE_MARGIN_BOTTOM = 76;
-const SAFE_MARGIN_X_RATIO = 0.055;
+const SAFE_MARGIN_X = 28;
+const SAFE_MARGIN_TOP = 56;
+const SAFE_MARGIN_BOTTOM = 44;
+const SAFE_MARGIN_X_RATIO = 0.032;
 
 export function hashString(input: string): number {
   let hash = 2166136261;
@@ -89,7 +89,7 @@ function clamp(value: number, min = 0, max = 1): number {
 
 /** Breathing room around a word, so large type never touches its neighbour. */
 function wordPadding(fontSize: number): number {
-  return Math.max(6, fontSize * 0.14);
+  return Math.max(5, fontSize * 0.12);
 }
 
 function overlaps(
@@ -143,7 +143,7 @@ function scatterPoints(
     }
     // Golden-angle spiral: deterministic, evenly scattered, no rows.
     const angle = seedAngle + index * 2.399963229728653;
-    const radius = 0.11 + 0.42 * Math.sqrt((index + 0.55) / count);
+    const radius = 0.12 + 0.46 * Math.sqrt((index + 0.55) / count);
     const x =
       centerX +
       Math.cos(angle) * boxWidth * radius +
@@ -198,8 +198,8 @@ function clampPoints(
     const fontSize = fontSizes[index] ?? 20;
     const minX = horizontalMargin + textWidth / 2;
     const maxX = width - horizontalMargin - textWidth / 2;
-    const minY = Math.max(SAFE_MARGIN_TOP, fontSize * 1.4);
-    const maxY = height - Math.max(SAFE_MARGIN_BOTTOM, fontSize * 1.9);
+    const minY = Math.max(SAFE_MARGIN_TOP, fontSize * 1.25);
+    const maxY = height - Math.max(SAFE_MARGIN_BOTTOM, fontSize * 1.7);
     return {
       x: minX > maxX ? width / 2 : clamp(point.x, minX, maxX),
       y: clamp(point.y, minY, maxY),
@@ -289,6 +289,128 @@ function connectNodes(
   return edges;
 }
 
+/**
+ * Ember is editorial, not astronomical: words keep their reading order, wrap
+ * into centred rows, and share one type size. The renderer lights the current
+ * word in ember and leaves the rest as bone or warm grey — no web, no stars.
+ */
+function createEmberComposition(request: CompositionRequest, seed: number): Composition {
+  const { words, lineIndex } = request;
+  const measureText = request.measureText ?? defaultMeasureText;
+  const safeWidth = Math.max(320, request.width);
+  const safeHeight = Math.max(320, request.height);
+  const centerX = safeWidth / 2;
+  const centerY = safeHeight * 0.5;
+  const maxWidth = Math.min(safeWidth * 0.88, 1560);
+  const maxHeight = safeHeight * 0.7;
+  const startFont = clamp(Math.min(safeWidth, safeHeight) * 0.155, 46, 196);
+  const floorFont = Math.max(16, Math.min(32, safeWidth * 0.03));
+
+  interface EmberLayout {
+    fontSize: number;
+    widths: number[];
+    gap: number;
+    rows: number[][];
+  }
+
+  const layoutAt = (fontSize: number): EmberLayout => {
+    const widths = words.map((word) => Math.max(1, measureText(word, fontSize)));
+    const gap = fontSize * 0.28;
+    const rows: number[][] = [];
+    let current: number[] = [];
+    let currentWidth = 0;
+    for (let index = 0; index < widths.length; index += 1) {
+      const width = widths[index] ?? 1;
+      const nextWidth = current.length === 0 ? width : currentWidth + gap + width;
+      if (current.length > 0 && nextWidth > maxWidth) {
+        rows.push(current);
+        current = [index];
+        currentWidth = width;
+      } else {
+        current.push(index);
+        currentWidth = nextWidth;
+      }
+    }
+    if (current.length > 0) rows.push(current);
+    return { fontSize, widths, gap, rows };
+  };
+
+  const rowWidth = (layout: EmberLayout, row: number[]): number =>
+    row.reduce((sum, index, position) => {
+      const width = layout.widths[index] ?? 1;
+      return sum + width + (position > 0 ? layout.gap : 0);
+    }, 0);
+
+  let layout = layoutAt(startFont);
+  const fits = (candidate: EmberLayout): boolean =>
+    candidate.rows.every((row) => rowWidth(candidate, row) <= maxWidth) &&
+    candidate.rows.length * candidate.fontSize * 1.24 <= maxHeight;
+
+  while (!fits(layout) && layout.fontSize > floorFont) {
+    layout = layoutAt(Math.max(floorFont, layout.fontSize * 0.94));
+  }
+
+  const lineHeight = layout.fontSize * 1.24;
+  const totalHeight = Math.max(lineHeight, layout.rows.length * lineHeight);
+  const firstRowY = centerY - totalHeight / 2 + lineHeight / 2;
+  const nodes: LayoutNode[] = [];
+
+  layout.rows.forEach((row, rowIndex) => {
+    const width = rowWidth(layout, row);
+    let cursor = centerX - width / 2;
+    const baseline = firstRowY + rowIndex * lineHeight + layout.fontSize * 0.34;
+    for (const wordIndex of row) {
+      const text = words[wordIndex] ?? '';
+      const measurement = layout.widths[wordIndex] ?? measureText(text, layout.fontSize);
+      const x = cursor + measurement / 2;
+      nodes.push({
+        id: `n-${lineIndex}-${wordIndex}`,
+        index: wordIndex,
+        text,
+        x,
+        y: baseline,
+        fontSize: layout.fontSize,
+        rotation: 0,
+        width: measurement,
+        height: layout.fontSize * 0.8,
+        bounds: {
+          left: x - measurement / 2,
+          top: baseline - layout.fontSize * 0.8,
+          right: x + measurement / 2,
+          bottom: baseline + layout.fontSize * 0.12,
+        },
+        enterX: 0,
+        enterY: layout.fontSize * 0.18,
+        starSize: 0,
+      });
+      cursor += measurement + layout.gap;
+    }
+  });
+
+  // Reading order stays the source of truth even when rows wrap.
+  nodes.sort((a, b) => a.index - b.index);
+
+  const boxTop = firstRowY - lineHeight / 2 - layout.fontSize * 0.45;
+  const boxBottom = firstRowY + totalHeight - lineHeight / 2 + layout.fontSize * 0.45;
+  return {
+    lineIndex,
+    seed,
+    style: 'ember',
+    width: safeWidth,
+    height: safeHeight,
+    nodes,
+    edges: [],
+    box: {
+      left: centerX - maxWidth / 2,
+      top: boxTop,
+      right: centerX + maxWidth / 2,
+      bottom: boxBottom,
+      width: maxWidth,
+      height: boxBottom - boxTop,
+    },
+  };
+}
+
 export function createComposition(request: CompositionRequest): Composition {
   const { words, lineIndex, width, height, style } = request;
   const measureText = request.measureText ?? defaultMeasureText;
@@ -299,15 +421,19 @@ export function createComposition(request: CompositionRequest): Composition {
     (hashString(`${textKey}|${lineIndex}|${style}`) ^ ((request.seedOffset ?? 0) >>> 0)) >>> 0;
   const random = mulberry32(seed);
 
+  if (style === 'ember') {
+    return createEmberComposition(request, seed);
+  }
+
   const boxWidth =
     style === 'starfield'
-      ? Math.min(safeWidth * 0.74, 1240)
+      ? Math.min(safeWidth * 0.86, 1560)
       : style === 'kinetic'
-        ? Math.min(safeWidth * 0.7, 1160)
-        : Math.min(safeWidth * 0.68, 1180);
+        ? Math.min(safeWidth * 0.84, 1520)
+        : Math.min(safeWidth * 0.82, 1480);
   const boxHeight = Math.min(
-    safeHeight * (style === 'starfield' ? 0.56 : 0.48),
-    style === 'starfield' ? 620 : 540,
+    safeHeight * (style === 'starfield' ? 0.72 : style === 'kinetic' ? 0.66 : 0.64),
+    style === 'starfield' ? 760 : 680,
   );
   const centerX = safeWidth / 2;
   const centerY = safeHeight * 0.47;
@@ -316,7 +442,7 @@ export function createComposition(request: CompositionRequest): Composition {
   const density = densityFor(words.length) * styleScale;
   const maxFont = Math.max(
     32,
-    clamp(Math.min(safeWidth, safeHeight) * 0.118, 42, 152) * density,
+    clamp(Math.min(safeWidth, safeHeight) * 0.148, 46, 190) * density,
   );
   const minFont = Math.max(12, maxFont * 0.2);
 

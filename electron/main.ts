@@ -193,7 +193,7 @@ function createOverlayWindow(): BrowserWindow {
     show: false,
     frame: false,
     fullscreen: true,
-    backgroundColor: '#000000',
+    backgroundColor: '#080706',
     title: 'AFTERGLOW V2',
     autoHideMenuBar: true,
     skipTaskbar: true,
@@ -507,6 +507,7 @@ async function start(): Promise<void> {
   const userData = app.getPath('userData');
   store = new SettingsStore(path.join(userData, 'afterglow.sqlite'));
   await store.init();
+  const appearance = store.getSnapshot().settings;
 
   autoSettings = new AutoSettingsStore(path.join(userData, 'auto-settings.json'));
   await autoSettings.init();
@@ -527,9 +528,9 @@ async function start(): Promise<void> {
     monitor,
     lyrics,
     version: app.getVersion(),
-    style: 'constellation',
-    intensity: 1,
-    reducedMotion: false,
+    style: appearance.constellationStyle,
+    intensity: appearance.intensity,
+    reducedMotion: appearance.reducedMotion === 'on',
     hooks: {
       onStatus: (status) => {
         broadcast('auto:status', {...status,overlayVisible:!!overlayWindow?.isVisible()});
@@ -557,6 +558,13 @@ async function start(): Promise<void> {
     getOverlayWindow: () => overlayWindow,
     store,
     isPackaged: app.isPackaged,
+    onSettingsSaved: (settings) => {
+      engine?.setAppearance({
+        style: settings.constellationStyle,
+        intensity: settings.intensity,
+        reducedMotion: settings.reducedMotion === 'on',
+      });
+    },
   });
 
   registerAutoIpc({

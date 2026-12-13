@@ -52,3 +52,5 @@ Desktop tests open real windows, play the bundled sample, temporarily attach an 
 [Architecture](ARCHITECTURE.md) · [Design system](DESIGN.md) · [Windows testing and performance](REPORT.md)
 
 The desktop host targets one selected display at a time. Windows controls the default playback endpoint for the whole system. Metadata and seek accuracy depend on the player. Wallpaper hosting depends on the Explorer hierarchy and can vary between Windows builds. The report records the configurations exercised.
+
+The local player also supports the Ink & Ember arrangement and a resizable window. Press F in the local experience to toggle fullscreen.

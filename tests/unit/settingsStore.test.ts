@@ -36,6 +36,19 @@ describe('sanitizeSettings', () => {
     expect(settings.temporaryControls).toBe(DEFAULT_SETTINGS.temporaryControls);
     expect(settings.wordReveal).toBe(DEFAULT_SETTINGS.wordReveal);
     expect(settings.constellationStyle).toBe(DEFAULT_SETTINGS.constellationStyle);
+    expect(settings.presentationMode).toBe(DEFAULT_SETTINGS.presentationMode);
+  });
+
+  it('accepts the ember arrangement and the resizable-window presentation', () => {
+    const settings = sanitizeSettings({
+      constellationStyle: 'ember',
+      presentationMode: 'window',
+    });
+    expect(settings.constellationStyle).toBe('ember');
+    expect(settings.presentationMode).toBe('window');
+    expect(
+      sanitizeSettingsPatch({ constellationStyle: 'ember', presentationMode: 'window' }),
+    ).toEqual({ constellationStyle: 'ember', presentationMode: 'window' });
   });
 
   it('ignores unknown or malformed patch keys', () => {

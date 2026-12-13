@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Ember** arrangement: centred editorial lyric type set in Cormorant
+  Garamond, lit word by word in burnt orange, with no constellation web. It sits
+  beside the existing **Constellation** arrangement in Experience options.
+- Presentation control: enter in fullscreen or in a freely resizable window, and
+  press `F` (or use the control-bar button) to toggle at any time.
+
+### Changed
+
+- Replaced the violet identity with **Ink & ember**: warm near-black surfaces,
+  bone typography, a single burnt-orange accent, hairline rules, flat panels, and
+  no gradient wordmarks, glass cards, or coloured glow.
+- Lyrics now fill much more of the canvas: wider composition boxes, larger type,
+  a wider star scatter, and tighter safe margins on every arrangement.
+- The constellation palette is now bone and ember instead of violet, while
+  legacy `starfield` and `kinetic` profiles still load and map to Constellation.
+
 ### Planned
 
 - Optional global toggle shortcut, kept off by default.

@@ -8,6 +8,7 @@ import {
 } from 'electron';
 import {
   isFileKind,
+  type AppSettings,
   type ExitRequest,
   type FileKind,
   type FullscreenState,
@@ -23,6 +24,8 @@ interface IpcContext {
   getOverlayWindow: () => BrowserWindow | null;
   store: SettingsStore;
   isPackaged: boolean;
+  /** Lets the automatic engine adopt saved appearance changes. */
+  onSettingsSaved?: (settings: AppSettings) => void;
 }
 
 const DIALOG_FILTERS: Record<FileKind, Electron.FileFilter[]> = {
@@ -174,10 +177,27 @@ export function registerIpc(context: IpcContext): void {
     }
   });
 
-  ipcMain.handle('experience:enter', async (event) => {
+  ipcMain.handle('experience:enter', async (event, rawOptions: unknown) => {
     const window = assertTrusted(event);
     fullscreenWindow = window;
     watchFullscreen(window);
+    const options =
+      rawOptions !== null && typeof rawOptions === 'object'
+        ? (rawOptions as { fullscreen?: unknown })
+        : {};
+    const wantFullscreen = options.fullscreen !== false;
+
+    if (!wantFullscreen) {
+      if (window.isFullScreen()) {
+        programmaticExit = true;
+        window.setFullScreen(false);
+        await waitForEvent(window, 'leave-full-screen', 2000);
+        programmaticExit = false;
+      }
+      stopBlocker();
+      return { ok: true, fullscreen: window.isFullScreen() };
+    }
+
     if (window.isFullScreen()) {
       startBlocker();
       return { ok: true, fullscreen: true };
@@ -193,6 +213,26 @@ export function registerIpc(context: IpcContext): void {
       fullscreen,
       error: fullscreen ? undefined : 'The window did not enter fullscreen. Try again.',
     };
+  });
+
+  ipcMain.handle('experience:set-fullscreen', async (event, enabled: unknown): Promise<FullscreenState> => {
+    const window = assertTrusted(event);
+    fullscreenWindow = window;
+    watchFullscreen(window);
+    const target = enabled === true;
+    if (target === window.isFullScreen()) {
+      if (target) startBlocker();
+      else stopBlocker();
+      return { fullscreen: window.isFullScreen() };
+    }
+
+    programmaticExit = true;
+    window.setFullScreen(target);
+    await waitForEvent(window, target ? 'enter-full-screen' : 'leave-full-screen', 2200);
+    programmaticExit = false;
+    if (window.isFullScreen()) startBlocker();
+    else stopBlocker();
+    return { fullscreen: window.isFullScreen() };
   });
 
   ipcMain.handle('experience:exit', async (event): Promise<FullscreenState> => {
@@ -219,7 +259,9 @@ export function registerIpc(context: IpcContext): void {
 
   ipcMain.handle('settings:save', async (event, patch: unknown) => {
     assertTrusted(event);
-    return store.saveSettings(sanitizeSettingsPatch(patch));
+    const snapshot = await store.saveSettings(sanitizeSettingsPatch(patch));
+    context.onSettingsSaved?.(snapshot.settings);
+    return snapshot;
   });
 
   ipcMain.handle('settings:remember', async (event, file: unknown) => {

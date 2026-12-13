@@ -7,9 +7,19 @@ interface TemporaryControlsProps {
   service: AudioService | null;
   visible: boolean;
   onSeek: () => void;
+  fullscreen: boolean;
+  canToggleFullscreen: boolean;
+  onToggleFullscreen: () => void;
 }
 
-export function TemporaryControls({ service, visible, onSeek }: TemporaryControlsProps) {
+export function TemporaryControls({
+  service,
+  visible,
+  onSeek,
+  fullscreen,
+  canToggleFullscreen,
+  onToggleFullscreen,
+}: TemporaryControlsProps) {
   const isPlaying = usePlaybackStore((state) => state.isPlaying);
   const [currentTime, setCurrentTime] = useState(0);
 
@@ -78,6 +88,39 @@ export function TemporaryControls({ service, visible, onSeek }: TemporaryControl
           onSeek();
         }}
       />
+
+      {canToggleFullscreen ? (
+        <button
+          type="button"
+          className="control-button"
+          aria-label={fullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+          title={fullscreen ? 'Exit fullscreen (F)' : 'Enter fullscreen (F)'}
+          tabIndex={visible ? 0 : -1}
+          onClick={onToggleFullscreen}
+        >
+          {fullscreen ? (
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+              <path
+                d="M4 1v3H1M6 9V6h3M9 4H6V1M1 6h3v3"
+                stroke="currentColor"
+                strokeWidth="1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          ) : (
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+              <path
+                d="M1 4V1h3M6 1h3v3M9 6v3H6M4 9H1V6"
+                stroke="currentColor"
+                strokeWidth="1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          )}
+        </button>
+      ) : null}
     </div>
   );
 }
