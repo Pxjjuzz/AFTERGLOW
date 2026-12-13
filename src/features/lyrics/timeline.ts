@@ -4,6 +4,13 @@ import type { LyricLine, ParsedLyrics } from './lrcParser';
 export interface TimedLine extends LyricLine {
   endMs: number;
   durationMs: number;
+  /**
+   * Estimated sung portion of the line. Equals durationMs unless the gap
+   * before the next line is far longer than the text could take to sing,
+   * in which case word windows are compressed into the sung portion
+   * instead of being stretched late into the instrumental gap.
+   */
+  singDurationMs: number;
 }
 
 export interface TimedWord {
@@ -66,6 +73,36 @@ export function findActiveLineIndex(lines: readonly { startMs: number }[], query
   return result;
 }
 
+const SING_MS_PER_CHAR = 160;
+const SING_MIN_MS = 2000;
+const GAP_RATIO = 2.4;
+
+/**
+ * Estimated time a line is actually sung, given the interval until the
+ * next line. Line-only lyrics have no word timings, so word windows are
+ * normally spread across the whole interval — but when that interval is
+ * an instrumental gap (more than ~2.4x the time the text could plausibly
+ * take to sing), spreading makes the line's late words land seconds
+ * late. In that case the sung portion is capped near the content
+ * estimate; otherwise the interval is used untouched, so normally paced
+ * lines (including slow ballads) keep their existing behaviour.
+ */
+export function estimatedSingDurationMs(
+  lines: readonly LyricLine[],
+  index: number,
+  intervalMs: number,
+): number {
+  if (!Number.isFinite(intervalMs) || intervalMs <= 0) return intervalMs;
+  const line = lines[index];
+  if (!line) return intervalMs;
+  const chars = Math.max(1, line.text.trim().length);
+  const byContent = Math.max(SING_MIN_MS, chars * SING_MS_PER_CHAR);
+  if (intervalMs > GAP_RATIO * byContent) {
+    return Math.min(intervalMs, byContent * 1.15);
+  }
+  return intervalMs;
+}
+
 export function buildTimedLines(
   lyrics: ParsedLyrics,
   durationMs: number,
@@ -76,10 +113,12 @@ export function buildTimedLines(
     const next = source[index + 1];
     const naturalEnd = next ? next.startMs : Math.max(line.startMs + fallbackTailMs, durationMs);
     const endMs = Math.max(line.startMs + 260, naturalEnd);
+    const durationMsForLine = endMs - line.startMs;
     return {
       ...line,
       endMs,
-      durationMs: endMs - line.startMs,
+      durationMs: durationMsForLine,
+      singDurationMs: estimatedSingDurationMs(source, index, durationMsForLine),
     };
   });
 }
@@ -179,21 +218,30 @@ export class LyricTimeline {
       this.wordReveal === 'sequential' ? Math.max(2, word.length) : 1,
     );
     const totalWeight = weights.reduce((sum, weight) => sum + weight, 0) || 1;
+    // Windows are laid out over the estimated sung portion, not the whole
+    // interval to the next line, so a trailing instrumental gap cannot
+    // drag this line's words late. progress is over durationMs, hence
+    // elapsed time in ms is progress * durationMs.
+    const singMs = line.singDurationMs ?? line.durationMs;
+    const elapsedMs = progress * line.durationMs;
     let walked = 0;
     const windows = weights.map((weight) => {
-      const start = (walked / totalWeight) * 0.78;
+      const startMs = (walked / totalWeight) * 0.78 * singMs;
       walked += weight;
-      const width = Math.max(MIN_WORD_WINDOW, (weight / totalWeight) * 0.62);
-      return { start, end: Math.min(1, start + width) };
+      const widthMs = Math.max(
+        MIN_WORD_WINDOW * singMs,
+        (weight / totalWeight) * 0.62 * singMs,
+      );
+      return { startMs, widthMs };
     });
     const activeIndex = windows.reduce(
-      (last, window, index) => (progress >= window.start ? index : last),
+      (last, window, index) => (elapsedMs >= window.startMs ? index : last),
       0,
     );
 
     return line.words.map((text, index) => {
-      const window = windows[index] ?? { start: 0, end: 1 };
-      const reveal = smoothstep((progress - window.start) / Math.max(0.02, window.end - window.start));
+      const window = windows[index] ?? { startMs: 0, widthMs: singMs };
+      const reveal = smoothstep((elapsedMs - window.startMs) / Math.max(80, window.widthMs));
       return {
         index,
         text,

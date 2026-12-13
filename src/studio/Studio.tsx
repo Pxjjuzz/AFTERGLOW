@@ -5,6 +5,7 @@ import { Stage } from "./Stage";
 import { initialLook, readLook, scenes, type Scene, type Look } from "./scenes";
 import { loadLook, lookKey, useDesktop, useSignal } from "./runtime";
 import "./studio.css";
+import { changeScene } from './transition';
 import { romanizeHindi } from '@/features/lyrics/romanizeHindi';
 
 const lyricTypes: Array<{
@@ -116,10 +117,11 @@ function loadPresets(): Preset[] {
   }
 }
 export function Studio() {
-  const [page, setPage] = useState<"Experience" | "Lyrics type" | "Settings">(
+  const [page, setPage] = useState<"Experience" | "Lyrics type" | "Scenes" | "Settings">(
     "Experience",
   );
-  const [look, setLook] = useState(loadLook);
+  const [look, setLook] = useState(loadLook),
+    [candidate, select] = useState<Look>(look);
   const lyricScene=look.lyricStyle==='editorial'||look.lyricStyle==='daisies';
   const lyricSceneName=look.lyricStyle==='daisies'?'Daisy paper-cut':'Editorial';
   const currentLyricType =
@@ -208,6 +210,7 @@ export function Studio() {
     setPage(p);
     setManual(false);
     notify("");
+    if (p === "Scenes") select(look);
   };
   const monitor = (
     <Row name="Monitor">
@@ -362,7 +365,7 @@ export function Studio() {
           <i aria-hidden="true">≋</i>AfterGlow
         </strong>
         <nav aria-label="Main">
-          {(["Experience", "Lyrics type", "Settings"] as const).map((p) => (
+          {(["Experience", "Lyrics type", "Scenes", "Settings"] as const).map((p) => (
             <button
               key={p}
               aria-current={page === p ? "page" : undefined}
@@ -586,6 +589,60 @@ export function Studio() {
           </div>
           <h2 className="lyrics-type-controls-title">Lyrics controls</h2>
           {lyricControls(false)}
+        </section>
+      )}
+      {page === "Scenes" && (
+        <section className="library workspace-scroll">
+          <div className="section-title">
+            <h1>Scenes</h1>
+            <span>{Object.keys(scenes).length} scenes</span>
+          </div>
+          <div className="audition">
+            <Stage look={candidate} signal={signal} paused={!studioVisible} />
+            <div>
+              <h2>{candidate.scene}</h2>
+              <p>{scenes[candidate.scene]}</p>
+              <button
+                className="primary"
+                onClick={() => {
+                  update(candidate);
+                  go("Experience");
+                }}
+              >
+                Apply scene
+              </button>
+            </div>
+          </div>
+          <div className="scene-list">
+            {(Object.keys(scenes) as Scene[]).map((scene) => (
+              <button
+                key={scene}
+                aria-label={scene}
+                aria-pressed={candidate.scene === scene}
+                onClick={() =>
+                  changeScene(look.reduced, () => select({ ...look, scene }))
+                }
+              >
+                <Stage look={{ ...initialLook, scene }} signal={signal} still />
+                <strong>{scene}</strong>
+              </button>
+            ))}
+          </div>
+          {presets.length > 0 && (
+            <>
+              <h2>Saved presets</h2>
+              <div className="preset-list">
+                {presets.map((p) => (
+                  <button
+                    key={p.name}
+                    onClick={() => changeScene(look.reduced, () => select(p.look))}
+                  >
+                    {p.name}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </section>
       )}
       {page === "Settings" && (

@@ -3,6 +3,7 @@ import { parseLrc } from '@/features/lyrics/lrcParser';
 import {
   LyricTimeline,
   buildTimedLines,
+  estimatedSingDurationMs,
   findActiveLineIndex,
   smoothstep,
 } from '@/features/lyrics/timeline';
@@ -100,6 +101,51 @@ describe('LyricTimeline', () => {
     expect(frame.lineIndex).toBe(-1);
     expect(frame.nextLineStartMs).toBe(5000);
     expect(frame.words).toEqual([]);
+  });
+
+  it('does not stretch a line across the instrumental gap after it', () => {
+    const gapped = lyricsFrom(
+      ['[00:00.00]alpha beta gamma delta', '[00:30.00]next line here', '[00:35.00]last line ok'].join(
+        '\n',
+      ),
+    );
+    const timed = buildTimedLines(gapped, 40_000);
+    expect(timed[0]?.durationMs).toBe(30_000);
+    // 23 chars cannot plausibly take 30s to sing, so the sung portion is
+    // capped near the content estimate instead of filling the whole gap.
+    expect(timed[0]?.singDurationMs).toBeLessThan(6_000);
+    expect(timed[0]?.singDurationMs).toBeGreaterThan(3_000);
+
+    const timeline = new LyricTimeline(gapped, { durationMs: 40_000 });
+    const early = timeline.getFrame(1);
+    expect(early.words[1]?.active).toBe(true);
+    expect(early.words[3]?.reveal).toBe(0);
+
+    // By 6s the line is long since sung: last word revealed, not dragged
+    // seconds late into the gap as the old full-interval spread did.
+    const late = timeline.getFrame(6);
+    expect(late.lineIndex).toBe(0);
+    expect(late.words[3]?.active).toBe(true);
+    expect(late.words[3]?.reveal).toBe(1);
+    expect(late.words[0]?.completed).toBe(true);
+  });
+
+  it('keeps normally paced lines spread over their full interval', () => {
+    const even = lyricsFrom(
+      [
+        '[00:00.00]alpha beta gamma delta epsilon zeta',
+        '[00:06.00]next line here now',
+        '[00:12.00]final line here ok',
+      ].join('\n'),
+    );
+    const timed = buildTimedLines(even, 20_000);
+    expect(timed[0]?.singDurationMs).toBe(timed[0]?.durationMs);
+    expect(estimatedSingDurationMs(even.lines, 0, 6000)).toBe(6000);
+  });
+
+  it('floors the sung estimate for very short lines before a gap', () => {
+    const short = lyricsFrom('[00:00.00]Yeah\n[00:30.00]next line here');
+    expect(estimatedSingDurationMs(short.lines, 0, 30_000)).toBe(2300);
   });
 
   it('binary search and smoothstep behave at boundaries', () => {

@@ -974,7 +974,7 @@ export class ConstellationRenderer {
     const total = weights.reduce((sum, weight) => sum + weight, 0) || 1;
     let walked = 0;
     for (let i = 0; i < index; i += 1) walked += weights[i] ?? 0;
-    return line.startMs + (walked / total) * 0.78 * line.durationMs;
+    return line.startMs + (walked / total) * 0.78 * (line.singDurationMs ?? line.durationMs);
   }
 
   /**

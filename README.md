@@ -11,9 +11,10 @@ Run the Windows installer in `dist`, or start `out\AfterGlowV2-win32-x64\aftergl
 ## Use the studio
 
 - **Lyrics type** switches between Constellation words, Lines, Editorial and Daisies in one click, with a live preview and the lyric controls (typeface, size, position, timing) underneath. Previews show sample words until a track with lyrics is playing, so each type can be judged on sight; the actual wallpaper/overlay output never shows the sample words.
-- **Customize** edits the current look in place, including the background scene (Flux, Constellation, Pulse, Bloom, Spectrum, Noir and Echo). Save a named preset and reapply it from Customize → Presets. Use the Output section to position or scale a click-through overlay while the studio remains interactive.
+- **Scenes** lets you audition Flux, Constellation, Pulse, Bloom, Spectrum, Noir and Echo and apply one to the active output. Saved presets can also be applied there.
+- **Customize** edits the current look in place, including the background scene. Save a named preset and reapply it from Customize → Presets or the Scenes tab. Use the Output section to position or scale a click-through overlay while the studio remains interactive.
 - **Settings → Audio** controls capture and media-session detection. Use Windows Sound settings to change the monitored default playback endpoint.
-- **Settings → Lyrics** controls LRCLIB lookup, timing, type and position. Import a local LRC against the current media session. Matched plain text can be read in Settings. The stage follows line timestamps or enhanced LRC word timestamps.
+- **Settings → Lyrics** controls LRCLIB lookup, timing, type and position. Import a local LRC against the current media session. Matched plain text can be read in Settings. The stage follows line timestamps or enhanced LRC word timestamps. For line-only lyrics, estimated word timing is kept inside the sung portion of each line so an instrumental gap before the next line cannot drag the previous line's words late.
 - **Settings → Audio → Open local audio and LRC player** opens the offline fullscreen player. Space pauses, arrow keys seek, H reveals playback controls and Escape returns to setup.
 - **Settings → Display** selects a monitor and controls fullscreen-app behavior. **Performance** configures frame rate, detail and reduced motion.
 

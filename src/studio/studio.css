@@ -343,6 +343,42 @@
 .lyrics-type-controls-title {
   margin-top: 6px;
 }
+.scene-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 18px;
+  margin: 22px 0;
+}
+.scene-list button {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-align: left;
+}
+.scene-list canvas {
+  aspect-ratio: 1.9;
+  height: auto;
+  background: #110f0d;
+  border: 1px solid #34332f;
+  border-radius: 5px;
+}
+.scene-list strong {
+  display: block;
+  padding-top: 7px;
+  font-weight: 550;
+}
+.scene-list [aria-pressed="true"] canvas {
+  border-color: #daceba;
+}
+.scene-list .scene-surface {
+  height: auto;
+  aspect-ratio: 1.9;
+  border: 1px solid #34332f;
+  border-radius: 5px;
+}
+.scene-list [aria-pressed="true"] .scene-surface {
+  border-color: #daceba;
+}
 .preset-list {
   display: flex;
   flex-wrap: wrap;

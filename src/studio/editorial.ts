@@ -1,5 +1,5 @@
 import type { LyricLine } from '@/features/lyrics/lrcParser';
-import { findActiveLineIndex } from '@/features/lyrics/timeline';
+import { estimatedSingDurationMs, findActiveLineIndex } from '@/features/lyrics/timeline';
 
 export function lyricSeed(text:string) {
   let seed=2166136261;
@@ -17,12 +17,15 @@ export function editorialFrame(lines:LyricLine[],time:number,seed:number) {
   if(!line || !line.words.length || (index===lines.length-1 && time>=line.startMs+6000))return null;
   const end=lines[index+1]?.startMs??line.startMs+6000;
   const duration=Math.max(400,end-line.startMs);
+  // Keep estimated word starts inside the sung portion so an instrumental
+  // gap before the next line cannot drag this line's words late.
+  const singDuration=estimatedSingDurationMs(lines,index,duration);
   const weights=line.words.map(word=>Math.max(2,word.length));
   const total=weights.reduce((a,b)=>a+b,0);
   let consumed=0;
   const starts=line.words.map((_,i)=>{
     const timing=line.wordTimings[i];
-    const start=timing?.startMs??line.startMs+duration*.82*consumed/total;
+    const start=timing?.startMs??line.startMs+singDuration*.82*consumed/total;
     consumed+=weights[i]!;
     return start;
   });
