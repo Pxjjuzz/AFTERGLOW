@@ -400,6 +400,7 @@ export function Studio() {
                 signal={signal}
                 paused={!studioVisible || previewPaused || desktop?.paused}
                 transparent={o?.mode === "overlay"}
+                sample
               /></div>
             </div>
             {inspector && (
@@ -554,12 +555,13 @@ export function Studio() {
             <span>{lyricTypes.length} types</span>
           </div>
           <div className="audition">
-            <Stage look={look} signal={signal} paused={!studioVisible} />
+            <Stage look={look} signal={signal} paused={!studioVisible} sample />
             <div>
               <h2>{currentLyricType.name}</h2>
               <p>{currentLyricType.description}</p>
               <p className="style-note">
-                Pick a type below and it applies straight away. Layouts repeat
+                Pick a type below and it applies straight away. Sample words
+                are shown until a track with lyrics is playing. Layouts repeat
                 consistently for a song. Word pacing is estimated unless your
                 lyrics include word timestamps.
               </p>

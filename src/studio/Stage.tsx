@@ -20,6 +20,21 @@ export const idle: Signal = {
   playing: false,
 };
 
+/**
+ * Stand-in words for studio previews only. When a preview stage is given
+ * `sample` and no track has supplied lyrics yet, the preview plays these
+ * lines on a loop so each lyrics type can be judged on sight. The actual
+ * wallpaper/overlay output never receives `sample`, so it stays wordless
+ * until real lyrics arrive.
+ */
+export const SAMPLE_LRC = [
+  "[00:00.00]<00:00.00>Every <00:00.80>song <00:01.60>creates <00:02.40>its <00:03.20>own <00:04.00>universe",
+  "[00:05.00]<00:05.00>Words <00:05.80>become <00:06.60>constellations <00:07.80>in <00:08.60>the <00:09.40>dark",
+  "[00:10.00]<00:10.00>Light <00:10.70>learns <00:11.40>the <00:12.10>shape <00:12.80>of <00:13.50>the <00:14.20>night",
+  "[00:15.00]<00:15.00>And <00:15.70>the <00:16.40>music <00:17.10>begins <00:17.90>again",
+].join("\n");
+export const SAMPLE_LOOP_MS = 20000;
+
 function lineAt(lines: LyricLine[], ms: number) {
   let low = 0,
     high = lines.length;
@@ -31,9 +46,36 @@ function lineAt(lines: LyricLine[], ms: number) {
   return lines[low - 1];
 }
 
-export function Stage(props: {look:Look;signal:RefObject<Signal>;still?:boolean;paused?:boolean;transparent?:boolean}) {
-  if ((props.look.lyricStyle==='editorial'||props.look.lyricStyle==='daisies') && !props.still) return <div className="scene-surface" role="img" aria-label={props.look.lyricStyle==='daisies'?'Daisy paper-cut lyric animation':'Editorial lyric animation'}><LyricScene signal={props.signal} look={props.look} paused={props.paused??false}/></div>;
-  return <SceneStage {...props}/>;
+export function Stage(props: {look:Look;signal:RefObject<Signal>;still?:boolean;paused?:boolean;transparent?:boolean;sample?:boolean}) {
+  const wantSample = Boolean(props.sample) && !props.still;
+  const paused = props.paused ?? false;
+  const effective = useRef<Signal>({...idle});
+  useEffect(() => {
+    if (!wantSample) return;
+    const realSignal = props.signal;
+    const startAt = Date.now();
+    const sync = () => {
+      const real = realSignal.current;
+      if (real.lrc) {
+        effective.current = real;
+        return;
+      }
+      const at = Date.now();
+      effective.current = {
+        audio: real.audio,
+        lrc: SAMPLE_LRC,
+        time: ((at - startAt) % SAMPLE_LOOP_MS) / 1000,
+        at,
+        playing: !paused,
+      };
+    };
+    sync();
+    const timer = setInterval(sync, 100);
+    return () => clearInterval(timer);
+  }, [props.signal, wantSample, paused]);
+  const signal = wantSample ? effective : props.signal;
+  if ((props.look.lyricStyle==='editorial'||props.look.lyricStyle==='daisies') && !props.still) return <div className="scene-surface" role="img" aria-label={props.look.lyricStyle==='daisies'?'Daisy paper-cut lyric animation':'Editorial lyric animation'}><LyricScene signal={signal} look={props.look} paused={paused}/></div>;
+  return <SceneStage {...props} signal={signal}/>;
 }
 
 function SceneStage({

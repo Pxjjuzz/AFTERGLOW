@@ -51,8 +51,14 @@ test("scene and lyrics type selection, presets, Windows output and resource samp
       .getByRole("button", { name: "Editorial — burgundy & mauve", exact: true })
       .click();
     await expect(page.getByTestId("editorial-lyrics")).toBeVisible();
+    await expect(page.getByTestId("active-lyric")).toHaveText(
+      /Every song creates its own universe|Words become constellations in the dark|Light learns the shape of the night|And the music begins again/,
+    );
     await page.getByRole("button", { name: "Constellation words", exact: true }).click();
     await expect(page.getByTestId("star-lyrics")).toBeVisible();
+    await expect(page.getByTestId("active-lyric")).toHaveText(
+      /Every song creates its own universe|Words become constellations in the dark|Light learns the shape of the night|And the music begins again/,
+    );
     await page.getByRole("button", { name: "Experience", exact: true }).click();
     await page.evaluate(()=>window.afterglow.desktop.configure({pauseFullscreen:false}));
     await page.getByLabel("Output", { exact: true }).selectOption("overlay");

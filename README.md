@@ -10,7 +10,7 @@ Run the Windows installer in `dist`, or start `out\AfterGlowV2-win32-x64\aftergl
 
 ## Use the studio
 
-- **Lyrics type** switches between Constellation words, Lines, Editorial and Daisies in one click, with a live preview and the lyric controls (typeface, size, position, timing) underneath.
+- **Lyrics type** switches between Constellation words, Lines, Editorial and Daisies in one click, with a live preview and the lyric controls (typeface, size, position, timing) underneath. Previews show sample words until a track with lyrics is playing, so each type can be judged on sight; the actual wallpaper/overlay output never shows the sample words.
 - **Customize** edits the current look in place, including the background scene (Flux, Constellation, Pulse, Bloom, Spectrum, Noir and Echo). Save a named preset and reapply it from Customize → Presets. Use the Output section to position or scale a click-through overlay while the studio remains interactive.
 - **Settings → Audio** controls capture and media-session detection. Use Windows Sound settings to change the monitored default playback endpoint.
 - **Settings → Lyrics** controls LRCLIB lookup, timing, type and position. Import a local LRC against the current media session. Matched plain text can be read in Settings. The stage follows line timestamps or enhanced LRC word timestamps.
