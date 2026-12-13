@@ -2,7 +2,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import { parseLrc, type LyricLine } from "@/features/lyrics/lrcParser";
 import { fluxSurface } from "./flux";
 import { StarLyrics } from './StarLyrics';
-import { EditorialLyrics } from './EditorialLyrics';
+import { LyricScene } from './LyricScene';
 import { drawScene, silence, type Frame, type Look } from "./scenes";
 
 export interface Signal {
@@ -32,7 +32,7 @@ function lineAt(lines: LyricLine[], ms: number) {
 }
 
 export function Stage(props: {look:Look;signal:RefObject<Signal>;still?:boolean;paused?:boolean;transparent?:boolean}) {
-  if (props.look.lyricStyle==='editorial' && !props.still) return <div className="scene-surface" role="img" aria-label="Editorial lyric animation"><EditorialLyrics signal={props.signal} look={props.look} paused={props.paused??false}/></div>;
+  if ((props.look.lyricStyle==='editorial'||props.look.lyricStyle==='daisies') && !props.still) return <div className="scene-surface" role="img" aria-label={props.look.lyricStyle==='daisies'?'Daisy paper-cut lyric animation':'Editorial lyric animation'}><LyricScene signal={props.signal} look={props.look} paused={props.paused??false}/></div>;
   return <SceneStage {...props}/>;
 }
 

@@ -93,6 +93,8 @@ export function Studio() {
   );
   const [look, setLook] = useState(loadLook),
     [candidate, select] = useState<Look>(look);
+  const lyricScene=look.lyricStyle==='editorial'||look.lyricStyle==='daisies';
+  const lyricSceneName=look.lyricStyle==='daisies'?'Daisy paper-cut':'Editorial';
   const [inspector, inspect] = useState(false),
     [manual, setManual] = useState(false);
   const [presets, setPresets] = useState(loadPresets),
@@ -243,8 +245,8 @@ export function Studio() {
       />
       {look.lyrics && (
         <>
-          <Row name="Lyrics style"><select aria-label="Lyrics style" value={look.lyricStyle} onChange={e=>update({lyricStyle:e.target.value as Look['lyricStyle'],...(e.target.value==='editorial'?{fps:60}:{})})}><option value="stars">Constellation words</option><option value="lines">Lines</option><option value="editorial">Editorial — burgundy & mauve</option></select></Row>
-          {look.lyricStyle==='editorial'?<p className="style-note">A complete typographic scene with its own background. Layouts follow each phrase and repeat consistently for a song. Word pacing is estimated unless your lyrics include word timestamps.</p>:<>
+          <Row name="Lyrics style"><select aria-label="Lyrics style" value={look.lyricStyle} onChange={e=>update({lyricStyle:e.target.value as Look['lyricStyle'],...(['editorial','daisies'].includes(e.target.value)?{fps:60}:{})})}><option value="stars">Constellation words</option><option value="lines">Lines</option><option value="editorial">Editorial — burgundy & mauve</option><option value="daisies">Daisies — paper-cut garden</option></select></Row>
+          {lyricScene?<p className="style-note">{look.lyricStyle==='daisies'?'Layered daisies, greenery and paper-cut words. Lyric cues shape the garden palette and layout.':'A complete typographic scene with its own background.'} Layouts repeat consistently for a song. Word pacing is estimated unless your lyrics include word timestamps.</p>:<>
           <Row name="Typeface">
             <select
               value={look.font}
@@ -379,7 +381,7 @@ export function Studio() {
                   </button>
                 </div>
                 <h3>Visuals</h3>
-                {look.lyricStyle==='editorial'?<p className="style-note">Editorial controls its own palette, typography and motion. Choose another lyrics style to use the scene controls.</p>:<>
+                {lyricScene?<p className="style-note">{lyricSceneName} controls its own background, typography and motion. Choose another lyrics style to use the scene controls.</p>:<>
                 <Range
                   name="Intensity"
                   value={look.intensity}
@@ -447,8 +449,8 @@ export function Studio() {
           <div className="transport">
             <div className="scene-caption">
               <small>Current scene</small>
-              <h2>{look.lyricStyle==='editorial'?'Editorial':look.scene}</h2>
-              <p>{look.lyricStyle==='editorial'?'Burgundy, mauve and phrase-led kinetic typography.':scenes[look.scene]}</p>
+              <h2>{lyricScene?lyricSceneName:look.scene}</h2>
+              <p>{look.lyricStyle==='daisies'?'A living paper garden, choreographed to each phrase.':look.lyricStyle==='editorial'?'Burgundy, mauve and phrase-led kinetic typography.':scenes[look.scene]}</p>
             </div>
             <button
               aria-expanded={inspector}
