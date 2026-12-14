@@ -5,6 +5,42 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.0] - 2026-12-14
+
+### Added
+
+- **Lyrics type** tab: switch Constellation words, Lines, Editorial and
+  Daisies in one click, with a live preview (sample words are shown until a
+  track with lyrics is playing) and all lyric controls in one place.
+- Scenes tab alongside Lyrics type for auditioning background scenes
+  (Flux, Constellation, Pulse, Bloom, Spectrum, Noir, Echo) and presets.
+- Continuous light flow in Constellation words: the light travels from word
+  to word over exactly each word's duration, arriving as the next word
+  activates.
+- Edge lighting toggle for Constellation words and Lines.
+- Romanize lyrics toggle (on by default). Hindi keeps its phonetic engine;
+  Bengali, Punjabi, Gujarati, Odia, Tamil, Telugu, Kannada and Malayalam
+  are transliterated letter by letter.
+- Update notice: at most once a day the app checks GitHub releases and, when
+  a newer version exists, offers the download in a one-per-version popup.
+- **About** section under Settings introducing the developer, with version,
+  credits and project links.
+- Better LRCLIB matching for YouTube titles: junk such as "(Official Music
+  Video)", "- YouTube" and 4K/VEVO/Topic is cleaned before retrying, with
+  free-text and base-title search fallbacks.
+
+### Changed
+
+- Estimated word timing for line-only lyrics is kept inside the sung
+  portion of each line, so an instrumental gap no longer drags the previous
+  line's words late.
+- Backgrounds start off for new looks; scenes and edge lighting apply to
+  Constellation words and Lines only, since Editorial and Daisies include
+  their own background.
+- New ember-constellation app icon replacing the purple mark, and an
+  SF-first font stack for the app and Constellation lyrics (real SF Pro on
+  macOS, bundled Inter on Windows).
+
 ## [Unreleased]
 
 ### Added
