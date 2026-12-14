@@ -966,7 +966,8 @@ export function Studio() {
                     <p className="settings-footnote">
                       Lyrics metadata from LRCLIB. Hindi romanization by
                       Gomanize; other Indic scripts transliterated
-                      letter-by-letter. Fonts: Cormorant Garamond and Inter.
+                      letter-by-letter. Fonts: system SF where available,
+                      Inter, and Cormorant Garamond.
                     </p>
                   </div>
                 )}

@@ -38,8 +38,10 @@ body {
   overflow: hidden;
   background: var(--void);
   color: var(--ink);
-  font-family: Manrope, 'Segoe UI Variable Text', 'Segoe UI', 'SF Pro Text',
-    system-ui, -apple-system, 'Helvetica Neue', sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text',
+    'SF Pro Display', 'Inter', 'Segoe UI Variable Text', 'Segoe UI', system-ui,
+    sans-serif;
+  letter-spacing: -0.011em;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   font-synthesis-weight: none;

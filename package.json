@@ -28,7 +28,6 @@
     "@budhash/gomanize": "1.2.1",
     "@fontsource/cormorant-garamond": "^5.3.0",
     "@fontsource/inter": "^5.3.0",
-    "@fontsource/manrope": "^5.3.0",
     "gsap": "^3.15.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

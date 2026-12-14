@@ -180,7 +180,7 @@ function makeSparkSprite(): HTMLCanvasElement {
 }
 
 function wordFont(fontSize: number, weight = 700): string {
-  return `${weight} ${fontSize}px "Inter", "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", "Noto Sans", "Noto Sans CJK SC", "Microsoft YaHei", "Hiragino Sans", system-ui, sans-serif`;
+  return `${weight} ${fontSize}px -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI Variable Display", "Segoe UI", "Noto Sans", "Noto Sans CJK SC", "Microsoft YaHei", "Hiragino Sans", system-ui, sans-serif`;
 }
 
 function emberFont(fontSize: number, weight = 500): string {

@@ -14,7 +14,17 @@ export default {
       },
       fontFamily: {
         display: ['"Cormorant Garamond"', 'Georgia', 'serif'],
-        sans: ['Manrope', 'Segoe UI', 'sans-serif'],
+        sans: [
+          '-apple-system',
+          'BlinkMacSystemFont',
+          'SF Pro Text',
+          'SF Pro Display',
+          'Inter',
+          'Segoe UI Variable Text',
+          'Segoe UI',
+          'system-ui',
+          'sans-serif',
+        ],
       },
       letterSpacing: {
         wordmark: '0.42em',
