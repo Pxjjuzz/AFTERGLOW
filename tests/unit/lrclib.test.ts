@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   LrclibClient,
   baseTitle,
+  cleanQueryArtist,
+  cleanQueryTitle,
   normalizeForMatch,
   pickBestCandidate,
   scoreCandidate,
@@ -42,6 +44,21 @@ describe('title and artist normalization', () => {
     expect(baseTitle('Song Title (feat. Someone)')).toBe('song title');
     expect(baseTitle('Song Title - Live at Wembley')).toBe('song title');
     expect(baseTitle('Song Title - 2011 Remaster')).toBe('song title');
+  });
+
+  it('strips YouTube junk from titles and artists', () => {
+    expect(cleanQueryTitle('Bohemian Rhapsody (Official Music Video)')).toBe(
+      'Bohemian Rhapsody',
+    );
+    expect(cleanQueryTitle('Song - Official Lyric Video')).toBe('Song');
+    expect(cleanQueryTitle('Song (Official Audio)')).toBe('Song');
+    expect(cleanQueryTitle('Song - YouTube')).toBe('Song');
+    expect(cleanQueryTitle('Queen - Bohemian Rhapsody (4K Remaster)')).toBe(
+      'Queen - Bohemian Rhapsody',
+    );
+    expect(cleanQueryArtist('Queen - Topic')).toBe('Queen');
+    expect(cleanQueryArtist('Queen VEVO')).toBe('Queen');
+    expect(baseTitle('Song - Official Music Video')).toBe('song');
   });
 
   it('detects version qualifiers', () => {
@@ -119,6 +136,26 @@ describe('LrclibClient', () => {
       expect(result.payload.score).toBeGreaterThan(0.6);
       expect(result.payload.instrumental).toBe(false);
     }
+  });
+
+  it('falls back to cleaned YouTube titles when the raw title finds nothing', async () => {
+    const fetchImpl = vi.fn(async (url: string | URL | Request) => {
+      const text = String(url);
+      if (text.includes('Official')) {
+        return new Response('[]', { status: 200 });
+      }
+      return new Response(JSON.stringify([record()]), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }) as unknown as typeof globalThis.fetch;
+    const client = new LrclibClient({ fetchImpl, minIntervalMs: 0 });
+    const result = await client.find({
+      ...query,
+      title: 'Bohemian Rhapsody (Official Music Video)',
+    });
+    expect(result.status).toBe('ready');
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
   it('reports instrumentals instead of opening an empty scene', async () => {

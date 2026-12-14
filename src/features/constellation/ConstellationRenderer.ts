@@ -20,6 +20,8 @@ export interface RendererConfig {
   reducedMotion: boolean;
   transparent?: boolean;
   lyricsOnly?: boolean;
+  /** Top/bottom edge lighting bars. Defaults to on (except ember style). */
+  edgeLighting?: boolean;
   sample: () => PlaybackSample;
   levels?: () => SpectrumLevels;
   onLineChange?: (lineIndex: number, line: TimedLine | null) => void;
@@ -698,9 +700,10 @@ export class ConstellationRenderer {
     this.lastDrawAt = now;
 
     this.updateSpectrum(delta);
-    if (!this.config.lyricsOnly) {
-      if (this.config.style === 'ember') this.drawEmberHorizon(now);
-      else this.drawEdgeLight(now);
+    if (this.config.style === 'ember') {
+      if (!this.config.lyricsOnly) this.drawEmberHorizon(now);
+    } else if (this.config.edgeLighting !== false) {
+      this.drawEdgeLight(now);
     }
 
     if (!this.config.reducedMotion) {

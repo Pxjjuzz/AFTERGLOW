@@ -5,13 +5,19 @@ import { useLoopbackCapture } from "@/auto/useLoopbackCapture";
 import { idle, Stage, type Signal } from "./Stage";
 import { readLook } from "./scenes";
 import { changeScene } from './transition';
+import { setRomanizationEnabled } from '@/features/lyrics/romanizeHindi';
 export const lookKey = "afterglow.studio.look.v1";
 export function loadLook() {
+  let look;
   try {
-    return readLook(JSON.parse(localStorage.getItem(lookKey) ?? "{}"));
+    look = readLook(JSON.parse(localStorage.getItem(lookKey) ?? "{}"));
   } catch {
-    return readLook({});
+    look = readLook({});
   }
+  // Romanization happens at parse time, so the display preference must
+  // be applied before any lyrics are parsed in this window.
+  setRomanizationEnabled(look.romanize);
+  return look;
 }
 export function useDesktop() {
   const [state, set] = useState<DesktopState | null>(null);

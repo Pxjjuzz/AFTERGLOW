@@ -20,7 +20,7 @@ export function StarLyrics({signal,look,paused}:{signal:RefObject<Signal>;look:L
       canvas:canvas.current,
       timeline:new LyricTimeline(parsed.lyrics,{durationMs:0,offsetMs:look.offset,wordReveal:'sequential'}),
       style:'constellation',intensity:look.intensity,reducedMotion:look.reduced,
-      transparent:true,lyricsOnly:true,
+      transparent:true,lyricsOnly:true,edgeLighting:look.edgeLighting,
       sample:()=>({time:signal.current.time+(signal.current.playing?Math.max(0,Date.now()-signal.current.at)/1000:0),playing:signal.current.playing&&!paused,ended:false}),
       levels:()=>signal.current.audio,
       onLineChange:(_,line)=>setLine(line?.text??''),
@@ -28,6 +28,6 @@ export function StarLyrics({signal,look,paused}:{signal:RefObject<Signal>;look:L
     renderer.start();
     if(paused)renderer.stop();
     return ()=>renderer.destroy();
-  },[lrc,look.offset,look.intensity,look.reduced,paused,signal]);
+  },[lrc,look.offset,look.intensity,look.reduced,look.romanize,look.edgeLighting,paused,signal]);
   return <><canvas ref={canvas} className="studio-canvas" data-testid="star-lyrics"/><span className="sr-only" data-testid="active-lyric" aria-live="polite">{line}</span></>;
 }

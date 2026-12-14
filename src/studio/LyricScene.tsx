@@ -30,6 +30,6 @@ export function LyricScene({signal,look,paused}:{signal:RefObject<Signal>;look:L
     const observer=new ResizeObserver(resize);observer.observe(el);resize();
     void Promise.all(['600','700','italic 300'].map(weight=>document.fonts.load(weight+' 48px "Cormorant Garamond"'))).then(()=>document.fonts.load('700 48px "Inter"')).finally(()=>{if(!disposed)id=requestAnimationFrame(paint);});
     return ()=>{disposed=true;observer.disconnect();cancelAnimationFrame(id);};
-  },[signal,look.offset,look.fps,look.reduced,look.lyrics,look.lyricStyle,paused]);
+  },[signal,look.offset,look.fps,look.reduced,look.lyrics,look.lyricStyle,look.romanize,paused]);
   return <><canvas className="studio-canvas" ref={canvas} data-testid={look.lyricStyle+'-lyrics'}/><span ref={label} className="sr-only" data-testid="active-lyric" aria-live="polite"/></>;
 }

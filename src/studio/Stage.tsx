@@ -140,6 +140,41 @@ function SceneStage({
           s.audio,
           transparent,
         );
+      // Edge lighting for the Lines type: soft ember bars along the top
+      // and bottom edges, breathing with the live spectrum. The
+      // Constellation words type gets the same treatment from its own
+      // renderer overlay instead.
+      if (look.edgeLighting && !still && look.lyricStyle==='lines' && w>0 && h>0) {
+        const t = clock.current;
+        const bands = [s.audio.treble, s.audio.mid, s.audio.bass];
+        const glow = (cx:number, cy:number, rx:number, ry:number, alpha:number) => {
+          if (alpha<=0.004 || rx<=1 || ry<=0.5) return;
+          ctx.save();
+          ctx.translate(cx,cy);
+          ctx.scale(1, ry/rx);
+          const g = ctx.createRadialGradient(0,0,0,0,0,rx);
+          g.addColorStop(0, `rgba(232,98,44,${alpha})`);
+          g.addColorStop(0.5, `rgba(232,98,44,${alpha*0.45})`);
+          g.addColorStop(1, 'rgba(232,98,44,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(0,0,rx,0,Math.PI*2);
+          ctx.fill();
+          ctx.restore();
+        };
+        const strength = Math.min(1.4, Math.max(0.35, look.intensity));
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ([0.22,0.5,0.78] as const).forEach((center,i) => {
+          const drift = Math.sin(t*0.7+i*2.1)*w*0.02;
+          const breathe = 0.75+0.25*Math.sin(t*0.9+i*1.7);
+          const topBand = (i===1 ? bands[1] : bands[0]) ?? 0;
+          const botBand = (i===1 ? bands[1] : bands[2]) ?? 0;
+          glow(w*center+drift, -h*0.02, w*0.17, h*0.09+topBand*h*0.05, Math.min(0.5,(0.1+topBand*0.35)*breathe*strength));
+          glow(w*center-drift, h*1.02, w*0.17, h*0.09+botBand*h*0.05, Math.min(0.5,(0.1+botBand*0.35)*breathe*strength));
+        });
+        ctx.restore();
+      }
       if (!look.lyrics || still || look.lyricStyle==='stars') return;
       if (s.lrc !== text) {
         text = s.lrc;

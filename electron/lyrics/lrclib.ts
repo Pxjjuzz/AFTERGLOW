@@ -43,7 +43,41 @@ const VERSION_FLAGS: Array<[RegExp, string]> = [
 ];
 
 const VERSION_TAIL =
-  /\b(remaster(ed)?|live|acoustic|unplugged|remix|radio edit|extended|instrumental|karaoke|demo|cover|sped up|slowed|nightcore|deluxe|bonus|explicit|clean|mono|stereo)\b/i;
+  /\b(remaster(ed)?|live|acoustic|unplugged|remix|radio edit|extended|instrumental|karaoke|demo|cover|sped up|slowed|nightcore|deluxe|bonus|explicit|clean|mono|stereo|official|music|lyric|audio|video|visualizer|vevo|topic|hd|uhd|4k|8k|1080p|720p|youtube)\b/i;
+
+const YOUTUBE_JUNK_TAIL =
+  /^(official|music|lyric|audio|video|visualizer|vevo|topic|hd|uhd|4k|8k|1080p|720p|full|remaster(ed)?|live|acoustic|unplugged|remix|karaoke|instrumental|explicit|clean)\b/i;
+
+/**
+ * Strip the junk YouTube titles carry around a song name — "(Official
+ * Music Video)", "- Official Lyric Video", "4K", "- YouTube", VEVO/Topic
+ * suffixes — leaving the part worth searching for. LRCLIB entries are
+ * plain track names, so searching with the junk attached finds nothing.
+ */
+export function cleanQueryTitle(title: string): string {
+  let out = title.trim();
+  out = out.replace(/\s*(?:-|–|—|\|)\s*youtube\b.*$/i, ' ');
+  out = out.replace(
+    /[([][^)\]]*\b(?:official|music video|lyric video|audio|video|visualizer|vevo|4k|8k|1080p|720p|uhd|hd)\b[^)\]]*[)\]]/gi,
+    ' ',
+  );
+  const parts = out.split(/\s+-\s+/);
+  while (parts.length > 1 && YOUTUBE_JUNK_TAIL.test(parts[parts.length - 1]!.trim())) {
+    parts.pop();
+  }
+  out = parts.join(' - ');
+  out = out.replace(/\s+(?:vevo|topic)\s*$/i, ' ');
+  out = out.replace(/\s+/g, ' ').trim().replace(/\s+-\s*$/, '').trim();
+  return out || title.trim();
+}
+
+export function cleanQueryArtist(artist: string): string {
+  const cleaned = artist
+    .replace(/\s*-\s*topic\s*$/i, '')
+    .replace(/\s+(?:vevo|topic)\s*$/i, '')
+    .trim();
+  return cleaned || artist.trim();
+}
 
 export function normalizeForMatch(value: string): string {
   const normalized = value
@@ -60,7 +94,10 @@ export function normalizeForMatch(value: string): string {
 
 /** Title without version qualifiers, used as a secondary match key. */
 export function baseTitle(title: string): string {
-  let out = title.replace(/\([^)]*\)/g, ' ').replace(/\[[^\]]*\]/g, ' ');
+  let out = title
+    .replace(/\s*(?:-|–|—|\|)\s*youtube\b.*$/i, ' ')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\[[^\]]*\]/g, ' ');
   const parts = out.split(/\s+-\s+/);
   if (parts.length > 1) {
     const tail = parts.slice(1).join(' - ');
@@ -169,6 +206,47 @@ export function scoreCandidate(query: LyricsQuery, candidate: LrclibRecord): num
   return Math.min(1, Math.max(0, score));
 }
 
+/**
+ * Search formulations to try, in order, until one yields a confident
+ * match: the raw fields first, then YouTube-cleaned fields, then an
+ * "Artist - Title" title with the artist prefix moved to the artist
+ * field, then LRCLIB's free-text query, then the normalized base title.
+ */
+export function searchVariants(query: LyricsQuery): Array<Record<string, string>> {
+  const variants: Array<Record<string, string>> = [];
+  const seen = new Set<string>();
+  const add = (params: Record<string, string>): void => {
+    const clean = Object.fromEntries(
+      Object.entries(params).filter(([, value]) => value.trim()),
+    );
+    if (!clean.track_name && !clean.q) return;
+    const key = JSON.stringify(
+      Object.keys(clean)
+        .sort()
+        .map((name) => [name, clean[name]!.toLowerCase()]),
+    );
+    if (seen.has(key)) return;
+    seen.add(key);
+    variants.push(clean);
+  };
+  const artist = query.artist?.trim() ?? '';
+  const album = query.album?.trim() ?? '';
+  const cleanedTitle = cleanQueryTitle(query.title);
+  const cleanedArtist = cleanQueryArtist(artist);
+  add({ track_name: query.title, artist_name: artist, album_name: album });
+  add({ track_name: cleanedTitle, artist_name: cleanedArtist, album_name: album });
+  const dashParts = cleanedTitle.split(/\s+-\s+/);
+  if (dashParts.length > 1) {
+    add({
+      track_name: dashParts.slice(1).join(' - '),
+      artist_name: cleanedArtist || dashParts[0] || '',
+    });
+  }
+  if (cleanedArtist) add({ q: `${cleanedArtist} ${cleanedTitle}` });
+  add({ track_name: baseTitle(query.title), artist_name: cleanedArtist });
+  return variants;
+}
+
 /** Only timestamped or explicitly instrumental candidates are usable here. */
 export function pickBestCandidate(
   query: LyricsQuery,
@@ -237,11 +315,13 @@ export class LrclibClient implements LyricsProvider {
   }
 
   async search(query: LyricsQuery): Promise<LrclibRecord[]> {
-    const params = new URLSearchParams();
-    params.set('track_name', query.title);
-    if (query.artist) params.set('artist_name', query.artist);
-    if (query.album) params.set('album_name', query.album);
-    const payload = await this.requestJson(`${LRCLIB_SEARCH_URL}?${params.toString()}`);
+    return this.searchParams(searchVariants(query)[0]!);
+  }
+
+  private async searchParams(params: Record<string, string>): Promise<LrclibRecord[]> {
+    const payload = await this.requestJson(
+      `${LRCLIB_SEARCH_URL}?${new URLSearchParams(params).toString()}`,
+    );
     if (!Array.isArray(payload)) return [];
     return payload
       .map((entry) => this.asRecord(entry))
@@ -256,17 +336,38 @@ export class LrclibClient implements LyricsProvider {
       };
     }
 
-    let records: LrclibRecord[];
-    try {
-      records = await this.search(query);
-    } catch (error) {
-      return {
-        status: 'error',
-        message:
-          error instanceof Error
-            ? `LRCLIB lookup failed: ${error.message}`
-            : 'LRCLIB lookup failed.',
-      };
+    // Try each search formulation in turn (raw, YouTube-cleaned,
+    // free-text, base title) until one produces a confident match.
+    // A failure on the first attempt is a real lookup error; later
+    // failures just stop the fallback chain with what we have.
+    const records: LrclibRecord[] = [];
+    const seenRecords = new Set<string>();
+    let best: ScoredCandidate | null = null;
+    let attempt = 0;
+    for (const params of searchVariants(query)) {
+      attempt += 1;
+      try {
+        for (const found of await this.searchParams(params)) {
+          const key = `${found.id}|${found.trackName}|${found.artistName}|${found.duration}`;
+          if (!seenRecords.has(key)) {
+            seenRecords.add(key);
+            records.push(found);
+          }
+        }
+      } catch (error) {
+        if (attempt === 1 && records.length === 0) {
+          return {
+            status: 'error',
+            message:
+              error instanceof Error
+                ? `LRCLIB lookup failed: ${error.message}`
+                : 'LRCLIB lookup failed.',
+          };
+        }
+        break;
+      }
+      best = pickBestCandidate(query, records);
+      if (best) break;
     }
 
     if (records.length === 0) {
@@ -275,8 +376,6 @@ export class LrclibClient implements LyricsProvider {
         message: 'No LRCLIB entry matched this track. Import an .lrc file to use it.',
       };
     }
-
-    const best = pickBestCandidate(query, records);
     if (!best) {
       const plain = records.filter(r=>r.plainLyrics?.trim() && !r.syncedLyrics).map(record=>({record, score:scoreCandidate(query,record)})).filter(r=>r.score>=.6).sort((a,b)=>b.score-a.score)[0];
       if(plain) return {status:'unsynchronized',text:plain.record.plainLyrics!.slice(0,200000),message:'LRCLIB supplied lyrics without timestamps.'};

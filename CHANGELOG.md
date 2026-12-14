@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Update notice: the app checks GitHub releases at most once a day and, when a
+  newer version exists, shows a one-per-version popup with a download link.
+- **About** section under Settings, introducing the developer with version,
+  credits and project links.
+- Edge lighting toggle for Constellation words and Lines (on by default).
+- Romanize lyrics toggle (on by default): Hindi keeps its phonetic engine,
+  and Bengali, Punjabi, Gujarati, Odia, Tamil, Telugu, Kannada and Malayalam
+  are now transliterated letter by letter.
+- Better LRCLIB matching for YouTube titles: junk suffixes such as
+  "(Official Music Video)", "- YouTube" and 4K/VEVO/Topic are cleaned before
+  retrying, with free-text and base-title search fallbacks.
 - **Ember** arrangement: centred editorial lyric type set in Cormorant
   Garamond, lit word by word in burnt orange, with no constellation web. It sits
   beside the existing **Constellation** arrangement in Experience options.
@@ -17,6 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Backgrounds now start off for new looks; scenes and edge lighting apply to
+  Constellation words and Lines only, since Editorial and Daisies include
+  their own background. The Scenes tab is disabled while those types are
+  active.
+- New ember-constellation app icon, replacing the purple mark.
 - Replaced the violet identity with **Ink & ember**: warm near-black surfaces,
   bone typography, a single burnt-orange accent, hairline rules, flat panels, and
   no gradient wordmarks, glass cards, or coloured glow.

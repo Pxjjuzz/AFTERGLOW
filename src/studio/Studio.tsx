@@ -6,7 +6,15 @@ import { initialLook, readLook, scenes, type Scene, type Look } from "./scenes";
 import { loadLook, lookKey, useDesktop, useSignal } from "./runtime";
 import "./studio.css";
 import { changeScene } from './transition';
-import { romanizeHindi } from '@/features/lyrics/romanizeHindi';
+import {
+  LATEST_RELEASE_URL,
+  PROFILE_URL,
+  RELEASES_URL,
+  REPO_URL,
+  latestUpdateFromRelease,
+  type UpdateInfo,
+} from "./update";
+import { romanizeHindi, setRomanizationEnabled } from '@/features/lyrics/romanizeHindi';
 
 const lyricTypes: Array<{
   value: Look["lyricStyle"];
@@ -135,6 +143,7 @@ export function Studio() {
     [busy, setBusy] = useState(false);
   const [visible, setVisible] = useState(!document.hidden),
     [previewPaused, pausePreview] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const desktop = useDesktop(),
     o = desktop?.options;
   const studioVisible = desktop?.studioVisible ?? visible;
@@ -155,8 +164,47 @@ export function Studio() {
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
   }, []);
+  // Once a day, quietly check GitHub for a newer release. Dismissing a
+  // version remembers it, so the popup shows at most once per release.
+  useEffect(() => {
+    let cancelled = false;
+    const check = async () => {
+      try {
+        const last = Number(localStorage.getItem("afterglow.update.lastCheckAt") ?? 0);
+        if (Date.now() - last < 24 * 60 * 60 * 1000) return;
+        localStorage.setItem("afterglow.update.lastCheckAt", String(Date.now()));
+        const [version, response] = await Promise.all([
+          window.afterglow.app.getVersion(),
+          fetch(LATEST_RELEASE_URL, {
+            headers: { Accept: "application/vnd.github+json" },
+            signal: AbortSignal.timeout(8000),
+          }),
+        ]);
+        if (!response.ok) return;
+        const info = latestUpdateFromRelease(await response.json(), version);
+        if (!info || cancelled) return;
+        if (localStorage.getItem("afterglow.update.dismissedVersion") === info.version) return;
+        setUpdateInfo(info);
+      } catch {
+        // Offline or GitHub is having a day — stay quiet and try tomorrow.
+      }
+    };
+    void check();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const dismissUpdate = () => {
+    if (updateInfo) {
+      try {
+        localStorage.setItem("afterglow.update.dismissedVersion", updateInfo.version);
+      } catch {}
+    }
+    setUpdateInfo(null);
+  };
   const update = (patch: Partial<Look>) => {
     const next = readLook({ ...look, ...patch });
+    setRomanizationEnabled(next.romanize);
     setLook(next);
     try {
       localStorage.setItem(lookKey, JSON.stringify(next));
@@ -280,6 +328,18 @@ export function Studio() {
         checked={look.lyrics}
         change={(lyrics) => update({ lyrics })}
       />
+      <Toggle
+        name="Romanize lyrics"
+        checked={look.romanize}
+        change={(romanize) => update({ romanize })}
+      />
+      {!lyricScene && (
+        <Toggle
+          name="Edge lighting"
+          checked={look.edgeLighting}
+          change={(edgeLighting) => update({ edgeLighting })}
+        />
+      )}
       {look.lyrics && (
         <>
           {showStyle && <Row name="Lyrics style"><select aria-label="Lyrics style" value={look.lyricStyle} onChange={e=>setLyricStyle(e.target.value as Look['lyricStyle'])}><option value="stars">Constellation words</option><option value="lines">Lines</option><option value="editorial">Editorial — burgundy & mauve</option><option value="daisies">Daisies — paper-cut garden</option></select></Row>}
@@ -362,13 +422,30 @@ export function Studio() {
     <main className={"studio" + (look.reduced ? " reduced" : "")}>
       <header className="studio-header">
         <strong className="wordmark">
-          <i aria-hidden="true">≋</i>AfterGlow
+          <svg className="wordmark-mark" viewBox="0 0 512 512" width="27" height="27" aria-hidden="true">
+            <g stroke="#F1E9DC" strokeOpacity="0.45" strokeWidth="10" strokeLinecap="round">
+              <path d="M112 358 L192 208 L262 298 L396 158 L406 378 Z" fill="none" />
+            </g>
+            <circle cx="112" cy="358" r="26" fill="#F1E9DC" />
+            <circle cx="192" cy="208" r="21" fill="#F1E9DC" />
+            <circle cx="396" cy="158" r="23" fill="#F1E9DC" />
+            <circle cx="406" cy="378" r="21" fill="#F1E9DC" />
+            <path d="M262 252 C268 278 278 288 304 298 C278 308 268 318 262 344 C256 318 246 308 220 298 C246 288 256 278 262 252 Z" fill="#E8622C" />
+            <circle cx="262" cy="298" r="15" fill="#FFF6EC" />
+          </svg>
+          AfterGlow
         </strong>
         <nav aria-label="Main">
           {(["Experience", "Lyrics type", "Scenes", "Settings"] as const).map((p) => (
             <button
               key={p}
               aria-current={page === p ? "page" : undefined}
+              disabled={p === "Scenes" && lyricScene}
+              title={
+                p === "Scenes" && lyricScene
+                  ? `${lyricSceneName} includes its own background — scenes apply to Constellation words and Lines`
+                  : undefined
+              }
               onClick={() => go(p)}
             >
               {p}
@@ -379,7 +456,10 @@ export function Studio() {
       {page === "Experience" && (
         <section className="experience-workspace">
           <div className="section-title">
-            <h1>Experience</h1>
+            <div>
+              <h1>Experience</h1>
+              <p className="page-subtitle">Preview how it looks, then activate it as wallpaper or overlay.</p>
+            </div>
             <div role="group" aria-label="Show content">
               {(['Background','Lyrics','Both'] as const).map(mode=><button key={mode} aria-pressed={mode==='Both'?look.background&&look.lyrics:mode==='Lyrics'?!look.background&&look.lyrics:look.background&&!look.lyrics} onClick={()=>{update({background:mode!=='Lyrics',lyrics:mode!=='Background'});if(mode!=='Background'&&!status?.settings.enabled)auto({enabled:true});}}>{mode}</button>)}
             </div>
@@ -554,7 +634,10 @@ export function Studio() {
       {page === "Lyrics type" && (
         <section className="library workspace-scroll">
           <div className="section-title">
-            <h1>Lyrics type</h1>
+            <div>
+              <h1>Lyrics type</h1>
+              <p className="page-subtitle">Pick how the words appear. Scenes and edge lighting apply to Constellation words and Lines.</p>
+            </div>
             <span>{lyricTypes.length} types</span>
           </div>
           <div className="audition">
@@ -591,10 +674,13 @@ export function Studio() {
           {lyricControls(false)}
         </section>
       )}
-      {page === "Scenes" && (
+      {page === "Scenes" && !lyricScene && (
         <section className="library workspace-scroll">
           <div className="section-title">
-            <h1>Scenes</h1>
+            <div>
+              <h1>Scenes</h1>
+              <p className="page-subtitle">Background scenes, made for Constellation words and Lines.</p>
+            </div>
             <span>{Object.keys(scenes).length} scenes</span>
           </div>
           <div className="audition">
@@ -648,7 +734,10 @@ export function Studio() {
       {page === "Settings" && (
         <section className="settings-pane workspace-scroll">
           <div className="section-title">
-            <h1>Settings</h1>
+            <div>
+              <h1>Settings</h1>
+              <p className="page-subtitle">Audio, lyrics, display and performance — plus a little About at the end.</p>
+            </div>
             {manual && (
               <button onClick={() => setManual(false)}>Back to settings</button>
             )}
@@ -660,7 +749,7 @@ export function Studio() {
           ) : (
             <div className="settings-grid">
               <nav aria-label="Settings sections">
-                {["General", "Audio", "Lyrics", "Display", "Performance"].map(
+                {["General", "Audio", "Lyrics", "Display", "Performance", "About"].map(
                   (g) => (
                     <button
                       key={g}
@@ -830,6 +919,57 @@ export function Studio() {
                     />
                   </>
                 )}
+                {group === "About" && (
+                  <div className="about">
+                    <p className="about-mark">✦ AfterGlow</p>
+                    <h3>Heyyy!! I&apos;m Prajwal — the dev behind AfterGlow</h3>
+                    <p>
+                      I built AfterGlow for those songs that hit so hard, the
+                      wallpaper should feel it too. It listens to whatever
+                      you&apos;re playing, finds the words, and turns them
+                      into constellations, lines, gardens — a whole little
+                      universe, right on your desktop.
+                    </p>
+                    <p>
+                      One song, one universe. Thanks for vibing with it —
+                      bug reports, feature ideas and chaos are all welcome
+                      on GitHub.
+                    </p>
+                    <dl className="settings-rows">
+                      <div className="settings-row">
+                        <dt>Version</dt>
+                        <dd>{status?.version ?? "—"}</dd>
+                      </div>
+                      <div className="settings-row">
+                        <dt>Made by</dt>
+                        <dd>Prajwal (Pxjjuzz)</dd>
+                      </div>
+                      <div className="settings-row">
+                        <dt>Lyrics</dt>
+                        <dd>LRCLIB</dd>
+                      </div>
+                    </dl>
+                    <div className="about-links">
+                      <button
+                        className="primary"
+                        onClick={() => void window.afterglow.app.openExternal(RELEASES_URL)}
+                      >
+                        Download latest release
+                      </button>
+                      <button onClick={() => void window.afterglow.app.openExternal(REPO_URL)}>
+                        Source code
+                      </button>
+                      <button onClick={() => void window.afterglow.app.openExternal(PROFILE_URL)}>
+                        GitHub profile
+                      </button>
+                    </div>
+                    <p className="settings-footnote">
+                      Lyrics metadata from LRCLIB. Hindi romanization by
+                      Gomanize; other Indic scripts transliterated
+                      letter-by-letter. Fonts: Cormorant Garamond and Inter.
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -856,6 +996,45 @@ export function Studio() {
               : "Output inactive")}
         </span>
       </footer>
+      {updateInfo && (
+        <div className="update-popup-backdrop">
+          <div
+            className="update-popup"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="update-popup-title"
+          >
+            <button
+              className="update-popup-close"
+              aria-label="Dismiss update notice"
+              onClick={dismissUpdate}
+            >
+              ×
+            </button>
+            <p className="update-popup-eyebrow">AFTERGLOW {updateInfo.version} IS HERE</p>
+            <h2 id="update-popup-title">New update has entered the chat!</h2>
+            <p>
+              Fresh features, fewer bugs, same unstoppable you. Grab it now —
+              before this popup starts paying rent on your screen.
+            </p>
+            <div className="update-popup-actions">
+              <button
+                className="primary"
+                onClick={() => {
+                  void window.afterglow.app.openExternal(updateInfo.downloadUrl);
+                  dismissUpdate();
+                }}
+              >
+                Download update
+              </button>
+              <button onClick={dismissUpdate}>Later, bro</button>
+            </div>
+            <p className="update-popup-foot">
+              One popup per version, checked once a day. No spam, promise.
+            </p>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

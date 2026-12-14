@@ -1,6 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { load } from '@budhash/gomanize';
-import { romanizeHindi, setHindiRomanizer } from '@/features/lyrics/romanizeHindi';
+import {
+  romanizeHindi,
+  setHindiRomanizer,
+  setRomanizationEnabled,
+} from '@/features/lyrics/romanizeHindi';
 import { parseLrc } from '@/features/lyrics/lrcParser';
 
 beforeAll(async () => setHindiRomanizer(await load()));
@@ -23,6 +27,31 @@ describe('automatic Romanized Hindi lyrics', () => {
   it('handles decomposed nukta and joiners without leaving script fragments', () => {
     expect(romanizeHindi('ज़िंदगी')).toBe(romanizeHindi('ज़िंदगी'));
     expect(romanizeHindi('प्\u200dयार')).toBe('pyaar');
+  });
+
+  it('romanizes the other Indic scripts letter by letter', () => {
+    // ISO-style output: long vowels stay written double (aa/ii/uu).
+    expect(romanizeHindi('তুমি আমার ভালোবাসা')).toBe('tumi aamaara bhaalobaasaa');
+    expect(romanizeHindi('ਤੁਸੀਂ ਮੇਰੇ ਪਿਆਰੇ')).toBe('tusiin meeree piaaree');
+    expect(romanizeHindi('તમે મારા પ્રેમ')).toBe('tame maaraa prema');
+    expect(romanizeHindi('ତୁମେ ମୋ ଭଲପାଇବା')).toBe('tume mo bhalapaaibaa');
+    expect(romanizeHindi('நீ என் அன்பு')).toBe('nii en anpu');
+    expect(romanizeHindi('నువ్వు నా ప్రేమ')).toBe('nuvvu naa preema');
+    expect(romanizeHindi('ನೀನು ನನ್ನ ಪ್ರೀತಿ')).toBe('niinu nanna priiti');
+    expect(romanizeHindi('നീ എന്റെ പ്രണയം')).toBe('nii enre pranayan');
+    // Mixed lines keep their Latin, punctuation and digits untouched.
+    expect(romanizeHindi('Baby, তুমি আমার! 123')).toBe('Baby, tumi aamaara! 123');
+  });
+
+  it('turning romanization off keeps the original script', () => {
+    setRomanizationEnabled(false);
+    try {
+      expect(romanizeHindi('तुमसे प्यार')).toBe('तुमसे प्यार');
+      expect(romanizeHindi('তুমি আমার')).toBe('তুমি আমার');
+    } finally {
+      setRomanizationEnabled(true);
+    }
+    expect(romanizeHindi('তুমি আমার')).toBe('tumi aamaara');
   });
 
   it('preserves every enhanced LRC timestamp, offset and source metadata', () => {

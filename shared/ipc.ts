@@ -282,6 +282,8 @@ export interface AfterglowApi {
   app: {
     getVersion(): Promise<string>;
     openSoundSettings(): Promise<void>;
+    /** Open an allowlisted external https link (github.com only) in the browser. */
+    openExternal(url: string): Promise<void>;
     platform: 'win32' | 'darwin' | 'linux';
   };
   files: {

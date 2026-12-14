@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" fill="#0B0908"/>
+  <!-- faint constellation lines -->
+  <g stroke="#F1E9DC" stroke-opacity="0.38" stroke-width="3" stroke-linecap="round">
+    <path d="M112 358 L192 208"/>
+    <path d="M192 208 L262 298"/>
+    <path d="M262 298 L396 158"/>
+    <path d="M396 158 L406 378"/>
+    <path d="M406 378 L112 358"/>
+  </g>
+  <!-- soft halos -->
+  <g fill="none">
+    <circle cx="262" cy="298" r="52" stroke="#E8622C" stroke-opacity="0.22" stroke-width="2"/>
+    <circle cx="262" cy="298" r="34" stroke="#E8622C" stroke-opacity="0.30" stroke-width="2"/>
+    <circle cx="112" cy="358" r="30" stroke="#F1E9DC" stroke-opacity="0.14" stroke-width="2"/>
+    <circle cx="406" cy="378" r="26" stroke="#F1E9DC" stroke-opacity="0.12" stroke-width="2"/>
+    <circle cx="396" cy="158" r="26" stroke="#F1E9DC" stroke-opacity="0.12" stroke-width="2"/>
+  </g>
+  <!-- bone stars -->
+  <circle cx="112" cy="358" r="11" fill="#F1E9DC"/>
+  <circle cx="192" cy="208" r="9" fill="#F1E9DC"/>
+  <circle cx="396" cy="158" r="10" fill="#F1E9DC"/>
+  <circle cx="406" cy="378" r="9" fill="#F1E9DC"/>
+  <!-- ember spark at the centre -->
+  <path d="M262 252 C268 278 278 288 304 298 C278 308 268 318 262 344 C256 318 246 308 220 298 C246 288 256 278 262 252 Z" fill="#E8622C"/>
+  <circle cx="262" cy="298" r="8" fill="#FFF6EC"/>
+  <!-- dust -->
+  <circle cx="150" cy="150" r="3" fill="#F1E9DC" opacity="0.5"/>
+  <circle cx="330" cy="110" r="2.5" fill="#F1E9DC" opacity="0.4"/>
+  <circle cx="450" cy="280" r="3" fill="#F1E9DC" opacity="0.45"/>
+  <circle cx="80" cy="270" r="2.5" fill="#F1E9DC" opacity="0.35"/>
+</svg>

@@ -62,6 +62,7 @@ const api: AfterglowApi = {
   app: {
     getVersion: () => ipcRenderer.invoke('app:get-version') as Promise<string>,
     openSoundSettings: () => ipcRenderer.invoke('app:sound-settings'),
+    openExternal: (url: string) => ipcRenderer.invoke('app:open-external', url),
     platform: (process.platform as AfterglowApi['app']['platform']) ?? 'win32',
   },
   files: {

@@ -18,6 +18,10 @@ export interface Look {
   hue: number;
   lyrics: boolean;
   lyricStyle: 'stars'|'lines'|'editorial'|'daisies';
+  /** Romanize non-Latin lyrics to English letters for display. */
+  romanize: boolean;
+  /** Edge lighting bars (Constellation words and Lines only). */
+  edgeLighting: boolean;
   background: boolean;
   size: number;
   offset: number;
@@ -39,7 +43,12 @@ export const initialLook: Look = {
   hue: 0,
   lyrics: true,
   lyricStyle: 'stars',
-  background: true,
+  romanize: true,
+  edgeLighting: true,
+  // Backgrounds start off; they can be turned on for the first two lyrics
+  // types (Constellation words and Lines). Editorial and Daisies bring
+  // their own background and never use a scene background.
+  background: false,
   size: 5,
   offset: 0,
   position: 0.68,
@@ -79,6 +88,8 @@ export function readLook(raw: unknown): Look {
   if (o.fps === 60) out.fps = 60;
   if (o.font === "Segoe UI") out.font = o.font;
   if (typeof o.lyrics === "boolean") out.lyrics = o.lyrics;
+  if (typeof o.romanize === "boolean") out.romanize = o.romanize;
+  if (typeof o.edgeLighting === "boolean") out.edgeLighting = o.edgeLighting;
   if (o.lyricStyle==='lines'||o.lyricStyle==='editorial'||o.lyricStyle==='daisies')out.lyricStyle=o.lyricStyle;
   if (typeof o.background === "boolean") out.background = o.background;
   if (typeof o.reduced === "boolean") out.reduced = o.reduced;

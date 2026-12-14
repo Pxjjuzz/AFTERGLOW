@@ -4,6 +4,7 @@ import {
   dialog,
   ipcMain,
   powerSaveBlocker,
+  shell,
   type IpcMainInvokeEvent,
 } from 'electron';
 import {
@@ -120,6 +121,23 @@ export function registerIpc(context: IpcContext): void {
   ipcMain.handle('app:get-version', (event) => {
     assertTrusted(event);
     return app.getVersion();
+  });
+
+  // Only ever open project links on github.com in the user's browser;
+  // anything else from the renderer is rejected.
+  ipcMain.handle('app:open-external', async (event, rawUrl: unknown) => {
+    assertTrusted(event);
+    if (typeof rawUrl !== 'string') throw new Error('Invalid link.');
+    let url: URL;
+    try {
+      url = new URL(rawUrl);
+    } catch {
+      throw new Error('Invalid link.');
+    }
+    if (url.protocol !== 'https:' || (url.hostname !== 'github.com' && !url.hostname.endsWith('.github.com'))) {
+      throw new Error('Only GitHub links can be opened from the app.');
+    }
+    await shell.openExternal(url.toString());
   });
 
   ipcMain.handle('files:pick', async (event, rawKind: unknown) => {
