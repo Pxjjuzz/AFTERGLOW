@@ -41,13 +41,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   SF-first font stack for the app and Constellation lyrics (real SF Pro on
   macOS, bundled Inter on Windows).
 
-## [Unreleased]
+## [2.6.0] - 2026-12-15
 
 ### Added
 
 - **Vision** lyrics type: thin handwritten script appearing word by word
   over dark bokeh and photographic blooms that open with the words and
   change per line, with a gentle camera pan and ghosted line exits.
+
+### Changed
+
+- Constellation word lighting attacks faster and line crossfades are
+  brisker, so short words and first words after gaps land on their beat.
+
+### Fixed
+
+- YouTube lyrics no longer disappear at the start of a song: browser
+  metadata settling (duration/artist arriving late, "- YouTube" suffixes)
+  no longer looks like a new track, and missed lookups retry automatically.
+- Estimated word timing around instrumental gaps is now calibrated from
+  each song's own median singing rate, so fast lines before a gap are no
+  longer stretched late into the silence.
+
+## [Unreleased]
+
+### Added
+
 - Update notice: the app checks GitHub releases at most once a day and, when a
   newer version exists, shows a one-per-version popup with a download link.
 - **About** section under Settings, introducing the developer with version,
