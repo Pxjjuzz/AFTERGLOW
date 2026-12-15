@@ -17,7 +17,7 @@ export interface Look {
   sensitivity: number;
   hue: number;
   lyrics: boolean;
-  lyricStyle: 'stars'|'lines'|'editorial'|'daisies';
+  lyricStyle: 'stars'|'lines'|'editorial'|'daisies'|'vision';
   /** Romanize non-Latin lyrics to English letters for display. */
   romanize: boolean;
   /** Edge lighting bars (Constellation words and Lines only). */
@@ -90,7 +90,7 @@ export function readLook(raw: unknown): Look {
   if (typeof o.lyrics === "boolean") out.lyrics = o.lyrics;
   if (typeof o.romanize === "boolean") out.romanize = o.romanize;
   if (typeof o.edgeLighting === "boolean") out.edgeLighting = o.edgeLighting;
-  if (o.lyricStyle==='lines'||o.lyricStyle==='editorial'||o.lyricStyle==='daisies')out.lyricStyle=o.lyricStyle;
+  if (o.lyricStyle==='lines'||o.lyricStyle==='editorial'||o.lyricStyle==='daisies'||o.lyricStyle==='vision')out.lyricStyle=o.lyricStyle;
   if (typeof o.background === "boolean") out.background = o.background;
   if (typeof o.reduced === "boolean") out.reduced = o.reduced;
   return out;

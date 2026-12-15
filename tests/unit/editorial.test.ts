@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseLrc } from '@/features/lyrics/lrcParser';
 import { editorialFrame, lyricSeed } from '@/studio/editorial';
 import { readLook } from '@/studio/scenes';
+import { layoutVisionWords, visionRowOfWord } from '@/studio/vision';
 
 function lines(source:string) {
   const parsed=parseLrc(source);
@@ -30,5 +31,19 @@ describe('editorial choreography',()=>{
     expect(new Set([1,2,3,4].map(seed=>editorialFrame(source,1000,seed)?.variant)).size).toBe(4);
     expect(lyricSeed('song one')).not.toBe(lyricSeed('song two'));
     expect(readLook({lyricStyle:'editorial'}).lyricStyle).toBe('editorial');
+  });
+  it('accepts the vision type and defaults backgrounds off',()=>{
+    expect(readLook({lyricStyle:'vision'}).lyricStyle).toBe('vision');
+    expect(readLook({}).background).toBe(false);
+    expect(readLook({}).romanize).toBe(true);
+    expect(readLook({}).edgeLighting).toBe(true);
+    expect(readLook({background:true,romanize:false,edgeLighting:false})).toMatchObject({background:true,romanize:false,edgeLighting:false});
+  });
+  it('wraps vision words into rows by measured width',()=>{
+    expect(visionRowOfWord([100,100,100,100],10,230)).toEqual([0,0,1,1]);
+    const layout=layoutVisionWords(['a','bb','ccc'],[50,60,70],10,130,40,52);
+    expect(layout.rows).toBe(2);
+    expect(layout.words[2]?.row).toBe(1);
+    expect(layout.words[1]?.x).toBe(60);
   });
 });

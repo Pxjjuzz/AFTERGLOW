@@ -3,6 +3,7 @@ import { parseLrc, type LyricLine } from "@/features/lyrics/lrcParser";
 import { fluxSurface } from "./flux";
 import { StarLyrics } from './StarLyrics';
 import { LyricScene } from './LyricScene';
+import { VisionScene } from './VisionScene';
 import { drawScene, silence, type Frame, type Look } from "./scenes";
 
 export interface Signal {
@@ -74,6 +75,7 @@ export function Stage(props: {look:Look;signal:RefObject<Signal>;still?:boolean;
     return () => clearInterval(timer);
   }, [props.signal, wantSample, paused]);
   const signal = wantSample ? effective : props.signal;
+  if (props.look.lyricStyle==='vision' && !props.still) return <div className="scene-surface" role="img" aria-label="Vision handwritten lyric animation"><VisionScene signal={signal} look={props.look} paused={paused}/></div>;
   if ((props.look.lyricStyle==='editorial'||props.look.lyricStyle==='daisies') && !props.still) return <div className="scene-surface" role="img" aria-label={props.look.lyricStyle==='daisies'?'Daisy paper-cut lyric animation':'Editorial lyric animation'}><LyricScene signal={signal} look={props.look} paused={paused}/></div>;
   return <SceneStage {...props} signal={signal}/>;
 }

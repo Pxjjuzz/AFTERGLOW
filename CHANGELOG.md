@@ -45,6 +45,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Vision** lyrics type: thin handwritten script appearing word by word
+  over dark bokeh and photographic blooms that open with the words and
+  change per line, with a gentle camera pan and ghosted line exits.
 - Update notice: the app checks GitHub releases at most once a day and, when a
   newer version exists, shows a one-per-version popup with a download link.
 - **About** section under Settings, introducing the developer with version,

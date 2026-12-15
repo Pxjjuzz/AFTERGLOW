@@ -43,6 +43,12 @@ const lyricTypes: Array<{
     description:
       "Layered daisies, greenery and paper-cut words choreographed to each phrase.",
   },
+  {
+    value: "vision",
+    name: "Vision — handwritten blooms",
+    description:
+      "Thin handwritten script appearing word by word over glowing photographic blooms.",
+  },
 ];
 
 function Range({
@@ -130,8 +136,8 @@ export function Studio() {
   );
   const [look, setLook] = useState(loadLook),
     [candidate, select] = useState<Look>(look);
-  const lyricScene=look.lyricStyle==='editorial'||look.lyricStyle==='daisies';
-  const lyricSceneName=look.lyricStyle==='daisies'?'Daisy paper-cut':'Editorial';
+  const lyricScene=look.lyricStyle==='editorial'||look.lyricStyle==='daisies'||look.lyricStyle==='vision';
+  const lyricSceneName=look.lyricStyle==='daisies'?'Daisy paper-cut':look.lyricStyle==='vision'?'Vision':'Editorial';
   const currentLyricType =
     lyricTypes.find((type) => type.value === look.lyricStyle) ?? lyricTypes[0]!;
   const [inspector, inspect] = useState(false),
@@ -216,7 +222,7 @@ export function Studio() {
     update({
       lyricStyle,
       lyrics: true,
-      ...(["editorial", "daisies"].includes(lyricStyle) ? { fps: 60 } : {}),
+      ...(["editorial", "daisies", "vision"].includes(lyricStyle) ? { fps: 60 } : {}),
     });
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -342,7 +348,7 @@ export function Studio() {
       )}
       {look.lyrics && (
         <>
-          {showStyle && <Row name="Lyrics style"><select aria-label="Lyrics style" value={look.lyricStyle} onChange={e=>setLyricStyle(e.target.value as Look['lyricStyle'])}><option value="stars">Constellation words</option><option value="lines">Lines</option><option value="editorial">Editorial — burgundy & mauve</option><option value="daisies">Daisies — paper-cut garden</option></select></Row>}
+          {showStyle && <Row name="Lyrics style"><select aria-label="Lyrics style" value={look.lyricStyle} onChange={e=>setLyricStyle(e.target.value as Look['lyricStyle'])}><option value="stars">Constellation words</option><option value="lines">Lines</option><option value="editorial">Editorial — burgundy & mauve</option><option value="daisies">Daisies — paper-cut garden</option><option value="vision">Vision — handwritten blooms</option></select></Row>}
           {lyricScene?<p className="style-note">{look.lyricStyle==='daisies'?'Layered daisies, greenery and paper-cut words. Lyric cues shape the garden palette and layout.':'A complete typographic scene with its own background.'} Layouts repeat consistently for a song. Word pacing is estimated unless your lyrics include word timestamps.</p>:<>
           <Row name="Typeface">
             <select
@@ -590,7 +596,7 @@ export function Studio() {
             <div className="scene-caption">
               <small>Current scene</small>
               <h2>{lyricScene?lyricSceneName:look.scene}</h2>
-              <p>{look.lyricStyle==='daisies'?'A living paper garden, choreographed to each phrase.':look.lyricStyle==='editorial'?'Burgundy, mauve and phrase-led kinetic typography.':scenes[look.scene]}</p>
+              <p>{look.lyricStyle==='daisies'?'A living paper garden, choreographed to each phrase.':look.lyricStyle==='vision'?'Handwritten words drifting over glowing blooms.':look.lyricStyle==='editorial'?'Burgundy, mauve and phrase-led kinetic typography.':scenes[look.scene]}</p>
             </div>
             <button
               aria-expanded={inspector}
@@ -967,7 +973,7 @@ export function Studio() {
                       Lyrics metadata from LRCLIB. Hindi romanization by
                       Gomanize; other Indic scripts transliterated
                       letter-by-letter. Fonts: system SF where available,
-                      Inter, and Cormorant Garamond.
+                      Inter, Allura and Cormorant Garamond.
                     </p>
                   </div>
                 )}
