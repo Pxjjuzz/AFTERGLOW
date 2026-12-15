@@ -170,14 +170,16 @@ export function Studio() {
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
   }, []);
-  // Once a day, quietly check GitHub for a newer release. Dismissing a
-  // version remembers it, so the popup shows at most once per release.
+  // Quietly check GitHub for a newer release on launch, and again when
+  // the window regains focus (throttled to once per 30 minutes).
+  // Dismissing a version remembers it, so the popup shows at most once
+  // per release no matter how often the check runs.
   useEffect(() => {
     let cancelled = false;
     const check = async () => {
       try {
         const last = Number(localStorage.getItem("afterglow.update.lastCheckAt") ?? 0);
-        if (Date.now() - last < 24 * 60 * 60 * 1000) return;
+        if (Date.now() - last < 30 * 60 * 1000) return;
         localStorage.setItem("afterglow.update.lastCheckAt", String(Date.now()));
         const [version, response] = await Promise.all([
           window.afterglow.app.getVersion(),
@@ -192,12 +194,20 @@ export function Studio() {
         if (localStorage.getItem("afterglow.update.dismissedVersion") === info.version) return;
         setUpdateInfo(info);
       } catch {
-        // Offline or GitHub is having a day — stay quiet and try tomorrow.
+        // Offline or GitHub is having a day — stay quiet and retry later.
       }
     };
     void check();
+    const onFocus = () => void check();
+    const onVisibility = () => {
+      if (!document.hidden) void check();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       cancelled = true;
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
   const dismissUpdate = () => {
@@ -1037,7 +1047,7 @@ export function Studio() {
               <button onClick={dismissUpdate}>Later, bro</button>
             </div>
             <p className="update-popup-foot">
-              One popup per version, checked once a day. No spam, promise.
+              One popup per version, checked quietly in the background. No spam, promise.
             </p>
           </div>
         </div>
