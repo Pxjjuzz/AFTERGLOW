@@ -5,6 +5,14 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.1] - 2026-12-15
+
+### Fixed
+
+- Vision now plays six silent flower-bloom clips cropped from the supplied reference instead of scaling static PNGs. Deterministic, phrase-seeded edits vary flowers between songs and follow playback, seeking, pause and reduced-motion settings.
+- Replaced Allura with bundled WindSong Regular, a closer thin signature-style substitute. Lyrics grow word by word in centered rows with soft focus entrances, luminous exits, a faint left-hand echo and fine star flares.
+- Added drifting blue-violet edge light and defocused prism reflections. Other lyric styles are unchanged.
+
 ## [2.5.0] - 2026-12-14
 
 ### Added

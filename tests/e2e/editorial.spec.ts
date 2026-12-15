@@ -42,6 +42,53 @@ for(const style of ['editorial','daisies','vision'] as const) test(`${style} has
     await page.reload();
     await expect(page.getByTestId(style+'-lyrics')).toBeVisible();
     await expect(page.getByTestId('active-lyric')).toHaveText('tumse karta hoon pyaar');
+    if(style==='vision') {
+      const canvas = page.getByTestId('vision-lyrics');
+      await expect(canvas).toHaveAttribute('data-video-ready', 'true');
+      const pixels = () => canvas.evaluate(el => {
+        const c = el as HTMLCanvasElement;
+        const data = c.getContext('2d')!.getImageData(0,0,c.width,c.height).data;
+        const samples:number[]=[];
+        for(let i=0;i<data.length;i+=256) samples.push(data[i]!,data[i+1]!,data[i+2]!);
+        return samples;
+      });
+      const difference = (a:number[], b:number[]) => a.reduce((sum,value,i)=>sum+Math.abs(value-b[i]!),0)/a.length;
+      const before = await pixels();
+      const beforeTime = await canvas.getAttribute('data-video-time');
+      await page.waitForTimeout(300);
+      expect(difference(await pixels(), before)).toBeLessThan(0.1);
+      const seek = async(position:number, status='paused') => writeFile(media, JSON.stringify({sessions:[{id:'Test.exe',app:'Test.exe',title:'Test Song',artist:'Test',album:'',status,position,duration:120}]}));
+      await seek(4.4);
+      await expect.poll(() => canvas.getAttribute('data-video-time')).not.toBe(beforeTime);
+      await expect(canvas).toHaveAttribute('data-video-ready', 'true');
+      expect(difference(await pixels(), before)).toBeGreaterThan(0.5);
+      await seek(4);
+      await expect.poll(() => canvas.getAttribute('data-video-time')).toBe(beforeTime);
+      await expect(canvas).toHaveAttribute('data-video-ready', 'true');
+      expect(difference(await pixels(), before)).toBeLessThan(1);
+      await seek(5.5, 'playing');
+      await expect(page.getByTestId('active-lyric')).toHaveText('Rain on the leaves');
+      const moving = await canvas.getAttribute('data-video-time');
+      await expect.poll(() => canvas.getAttribute('data-video-time')).not.toBe(moving);
+      await page.getByRole('button', {name:'Pause preview', exact:true}).click();
+      await expect(canvas).toHaveAttribute('data-video-ready', 'true');
+      await page.waitForTimeout(200);
+      const frozen = await pixels();
+      await page.waitForTimeout(300);
+      expect(difference(await pixels(), frozen)).toBeLessThan(0.1);
+      await page.screenshot({path:test.info().outputPath('vision-moving-flower.png')});
+      await page.getByRole('button', {name:'Resume preview', exact:true}).click();
+      await page.getByRole('button',{name:'Settings',exact:true}).click();
+      await page.getByRole('button',{name:'Performance',exact:true}).click();
+      await page.getByLabel('Reduce motion').check();
+      await seek(6);
+      await page.getByRole('button',{name:'Experience',exact:true}).click();
+      await expect(canvas).toHaveAttribute('data-video-ready', 'true');
+      const heldTime = await canvas.getAttribute('data-video-time');
+      await seek(7);
+      await expect.poll(()=>page.evaluate(async()=>(await window.afterglow.auto.getStatus()).currentTrack?.position)).toBe(7);
+      expect(await canvas.getAttribute('data-video-time')).toBe(heldTime);
+    }
     if(style==='daisies') {
       const signature=()=>page.getByTestId('daisies-lyrics').evaluate(el=>{
         const canvas=el as HTMLCanvasElement;

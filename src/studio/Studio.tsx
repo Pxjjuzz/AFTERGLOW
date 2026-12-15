@@ -47,7 +47,7 @@ const lyricTypes: Array<{
     value: "vision",
     name: "Vision — handwritten blooms",
     description:
-      "Thin handwritten script appearing word by word over glowing photographic blooms.",
+      "Luminous handwriting over moving flower blooms and soft prism light.",
   },
 ];
 
@@ -596,7 +596,7 @@ export function Studio() {
             <div className="scene-caption">
               <small>Current scene</small>
               <h2>{lyricScene?lyricSceneName:look.scene}</h2>
-              <p>{look.lyricStyle==='daisies'?'A living paper garden, choreographed to each phrase.':look.lyricStyle==='vision'?'Handwritten words drifting over glowing blooms.':look.lyricStyle==='editorial'?'Burgundy, mauve and phrase-led kinetic typography.':scenes[look.scene]}</p>
+              <p>{look.lyricStyle==='daisies'?'A living paper garden, choreographed to each phrase.':look.lyricStyle==='vision'?'Handwritten words over blooming flowers and soft prism light.':look.lyricStyle==='editorial'?'Burgundy, mauve and phrase-led kinetic typography.':scenes[look.scene]}</p>
             </div>
             <button
               aria-expanded={inspector}
@@ -973,7 +973,7 @@ export function Studio() {
                       Lyrics metadata from LRCLIB. Hindi romanization by
                       Gomanize; other Indic scripts transliterated
                       letter-by-letter. Fonts: system SF where available,
-                      Inter, Allura and Cormorant Garamond.
+                      Inter, WindSong and Cormorant Garamond.
                     </p>
                   </div>
                 )}
