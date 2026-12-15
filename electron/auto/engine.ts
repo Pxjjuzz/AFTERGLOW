@@ -53,13 +53,25 @@ function text(value: string): string {
   return value.trim();
 }
 
+/**
+ * Track identity for change detection. Deliberately excludes duration
+ * and artist: players (notably browsers playing YouTube) often report a
+ * song first with no duration/artist and fill them in a moment later,
+ * and including them made settled metadata look like a brand-new track
+ * — hiding the overlay and throwing away ready lyrics. The normalized
+ * title drops YouTube suffixes ("- YouTube", "| YouTube Music") for the
+ * same reason. Artist/duration improvements are handled by re-running
+ * the lookup (see lookupSignature), not by changing identity.
+ */
+function normalizeTrackTitle(value: string): string {
+  return text(value)
+    .toLowerCase()
+    .replace(/\s*(?:-|–|—|\|)\s*youtube\b.*$/, '')
+    .trim();
+}
+
 export function trackKeyFromSession(session: MediaSessionInfo): string {
-  return [
-    session.id,
-    text(session.title).toLowerCase(),
-    text(session.artist).toLowerCase(),
-    Math.round(session.duration),
-  ].join('|');
+  return [session.id, normalizeTrackTitle(session.title)].join('|');
 }
 
 function sessionIsPlaying(session: MediaSessionInfo): boolean {
@@ -94,6 +106,8 @@ export class AutoEngine {
   private manualLyrics: AutoLyricsPayload | null = null;
   private manualLyricsTrackKey: string | null = null;
   private lookupGeneration = 0;
+  /** Metadata fingerprint the current/last lookup was attempted with. */
+  private lookupSignature: string | null = null;
 
   private overlayVisible = false;
   private overlayPayload: OverlayPayload | null = null;
@@ -156,6 +170,7 @@ export class AutoEngine {
     this.lyrics = null;
     this.lyricsStatus = 'idle';
     this.lyricsMessage = null;
+    this.lookupSignature = null;
     this.emitStatus();
   }
 
@@ -199,6 +214,7 @@ export class AutoEngine {
       this.lyricsStatus = 'idle';
       this.lyricsMessage = null;
       this.lookupGeneration += 1;
+      this.lookupSignature = null;
       this.hideOverlay();
     }
     if (!next.captureAudio) {
@@ -522,6 +538,7 @@ export class AutoEngine {
       this.lyricsStatus = 'idle';
       this.lyricsMessage = null;
       this.lookupGeneration += 1;
+      this.lookupSignature = null;
 
       if (this.manualLyrics && this.manualLyricsTrackKey === key) {
         this.lyrics = this.manualLyrics;
@@ -566,10 +583,27 @@ export class AutoEngine {
     } else if (wasPlaying) {
       this.pausedSince = now;
     }
+
+    // Metadata can improve after the first snapshot (duration/artist
+    // arriving late, as browsers do at playback start). If the lookup
+    // previously came up empty with poorer metadata, retry it now —
+    // without touching identity, so a visible scene is never torn down.
+    const signature = `${this.track.title}|${this.track.artist}|${this.track.duration}`;
+    if (
+      this.track.title &&
+      this.lookupSignature !== signature &&
+      (this.lyricsStatus === 'not-found' ||
+        this.lyricsStatus === 'error' ||
+        this.lyricsStatus === 'idle') &&
+      !(this.track.duration > 0 && this.track.duration < MIN_TRACK_SECONDS)
+    ) {
+      void this.startLookup(this.track);
+    }
   }
 
   private async startLookup(track: AutoTrackInfo): Promise<void> {
     const generation = this.lookupGeneration;
+    this.lookupSignature = `${track.title}|${track.artist}|${track.duration}`;
     this.lyricsStatus = 'searching';
     this.lyricsMessage = 'Searching for timestamped lyrics…';
     this.emitStatus();

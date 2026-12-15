@@ -143,6 +143,31 @@ describe('LyricTimeline', () => {
     expect(estimatedSingDurationMs(even.lines, 0, 6000)).toBe(6000);
   });
 
+  it('calibrates the sung estimate from the song median singing rate', () => {
+    const song = lyricsFrom(
+      [
+        '[00:00.00]one two three four five six',
+        '[00:05.00]one two three four five six',
+        '[00:10.00]one two three four five six',
+        '[00:15.00]alpha beta gamma delta epsilon zeta eta theta',
+        '[00:45.00]final line is here now ok',
+      ].join('\n'),
+    );
+    const timed = buildTimedLines(song, 60_000);
+    // Normally paced lines keep their full interval.
+    expect(timed[0]?.singDurationMs).toBe(timed[0]?.durationMs);
+    // The 49-char line before the 30s gap is capped near this song's pace
+    // (27 chars per 5s line), not stretched across the whole gap.
+    expect(timed[3]?.durationMs).toBe(30_000);
+    expect(timed[3]?.singDurationMs).toBeGreaterThan(8_000);
+    expect(timed[3]?.singDurationMs).toBeLessThan(15_000);
+
+    const timeline = new LyricTimeline(song, { durationMs: 60_000 });
+    const frame = timeline.getFrame(27);
+    expect(frame.lineIndex).toBe(3);
+    expect(frame.words.at(-1)?.reveal).toBe(1);
+  });
+
   it('floors the sung estimate for very short lines before a gap', () => {
     const short = lyricsFrom('[00:00.00]Yeah\n[00:30.00]next line here');
     expect(estimatedSingDurationMs(short.lines, 0, 30_000)).toBe(2300);

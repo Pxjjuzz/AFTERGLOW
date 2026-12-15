@@ -81,11 +81,13 @@ const GAP_RATIO = 2.4;
  * Estimated time a line is actually sung, given the interval until the
  * next line. Line-only lyrics have no word timings, so word windows are
  * normally spread across the whole interval — but when that interval is
- * an instrumental gap (more than ~2.4x the time the text could plausibly
- * take to sing), spreading makes the line's late words land seconds
- * late. In that case the sung portion is capped near the content
- * estimate; otherwise the interval is used untouched, so normally paced
- * lines (including slow ballads) keep their existing behaviour.
+ * an instrumental gap, spreading makes the line's late words land
+ * seconds late. The sung portion is therefore capped near how long the
+ * text plausibly takes to sing, calibrated from this song's own median
+ * singing rate (chars/sec across its line intervals) when there are
+ * enough lines to judge by, and falling back to a fixed content rate
+ * for very short lyric sets. Normally paced lines — including slow
+ * ballads, whose intervals match the calibrated rate — are untouched.
  */
 export function estimatedSingDurationMs(
   lines: readonly LyricLine[],
@@ -96,6 +98,27 @@ export function estimatedSingDurationMs(
   const line = lines[index];
   if (!line) return intervalMs;
   const chars = Math.max(1, line.text.trim().length);
+
+  const rates: number[] = [];
+  for (let i = 0; i < lines.length - 1; i += 1) {
+    const a = lines[i]!;
+    const span = lines[i + 1]!.startMs - a.startMs;
+    if (span > 0) rates.push(Math.max(1, a.text.trim().length) / (span / 1000));
+  }
+  if (rates.length >= 3) {
+    rates.sort((a, b) => a - b);
+    const mid = Math.floor(rates.length / 2);
+    const typical =
+      rates.length % 2 === 1 ? rates[mid]! : (rates[mid - 1]! + rates[mid]!) / 2;
+    if (typical > 0) {
+      const expectedMs = (chars / typical) * 1000;
+      if (intervalMs > expectedMs * 1.6) {
+        return Math.min(intervalMs, Math.max(SING_MIN_MS, expectedMs * 1.25));
+      }
+      return intervalMs;
+    }
+  }
+
   const byContent = Math.max(SING_MIN_MS, chars * SING_MS_PER_CHAR);
   if (intervalMs > GAP_RATIO * byContent) {
     return Math.min(intervalMs, byContent * 1.15);

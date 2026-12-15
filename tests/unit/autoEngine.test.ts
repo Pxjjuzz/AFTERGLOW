@@ -365,6 +365,47 @@ describe('AutoEngine', () => {
     harness.engine.dispose();
   });
 
+  it('retries the lookup when YouTube metadata arrives after the first snapshot', async () => {
+    const harness = makeEngine();
+    harness.engine.start();
+    // Browsers often report a YouTube song first with no duration/artist.
+    harness.monitor.emit([
+      session({ title: 'First Light - YouTube', artist: '', album: '', duration: 0 }),
+    ]);
+    await Promise.resolve();
+    expect(harness.engine.getStatus().lyricsStatus).toBe('not-found');
+
+    // Metadata settles a moment later: same normalized title, so this is
+    // the same track — the lookup retries with the complete metadata.
+    harness.monitor.emit([session()]);
+    await vi.waitFor(() => expect(harness.engine.getStatus().lyricsStatus).toBe('ready'));
+    harness.engine.tick();
+    expect(harness.engine.getStatus().overlayVisible).toBe(true);
+    harness.engine.dispose();
+  });
+
+  it('keeps a ready scene when duration or a YouTube suffix settles', async () => {
+    const harness = makeEngine();
+    const findCalls = () =>
+      (harness.lyrics.find as unknown as { mock: { calls: unknown[][] } }).mock.calls.length;
+    harness.engine.start();
+    harness.monitor.emit([session()]);
+    await vi.waitFor(() => expect(harness.engine.getStatus().lyricsStatus).toBe('ready'));
+    harness.engine.tick();
+    expect(harness.engine.getStatus().overlayVisible).toBe(true);
+    const overlaysBefore = harness.overlays.length;
+    const callsBefore = findCalls();
+
+    harness.monitor.emit([session({ title: 'First Light - YouTube', duration: 201 })]);
+    harness.monitor.emit([session({ duration: 0 })]);
+    harness.engine.tick();
+
+    expect(harness.engine.getStatus().overlayVisible).toBe(true);
+    expect(harness.overlays.slice(overlaysBefore)).not.toContain(null);
+    expect(findCalls()).toBe(callsBefore);
+    harness.engine.dispose();
+  });
+
   it('reports media helper failures without crashing', () => {
     const harness = makeEngine();
     harness.engine.start();

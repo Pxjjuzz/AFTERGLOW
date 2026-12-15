@@ -508,7 +508,9 @@ export class ConstellationRenderer {
     this.travel = null;
 
     const reduced = this.config.reducedMotion || seek;
-    const duration = reduced ? 0.18 : 0.82;
+    // Keep the crossfade brisk: it must not swallow short first words,
+    // which is most noticeable when a line follows an instrumental gap.
+    const duration = reduced ? 0.18 : 0.45;
     gsap.killTweensOf(this.transition);
 
     if (!frame.line) {
@@ -549,14 +551,14 @@ export class ConstellationRenderer {
     });
     gsap.to(this.transition, {
       edgeProgress: 1,
-      duration: reduced ? 0.18 : 1.12,
+      duration: reduced ? 0.18 : 0.7,
       ease: 'power2.out',
     });
     if (this.previousComposition) {
       gsap.to(this.transition, {
         oldAlpha: 0,
         oldDrift: this.config.style === 'ember' ? 6 : this.config.style === 'kinetic' ? 22 : 14,
-        duration: reduced ? 0.18 : 0.58,
+        duration: reduced ? 0.18 : 0.42,
         ease: 'power2.in',
       });
     }
@@ -1045,9 +1047,12 @@ export class ConstellationRenderer {
       this.wordEnergy = targets;
       return;
     }
-    const factor = 1 - Math.exp(-this.animationDelta * 11);
     this.wordEnergy = targets.map((target, index) => {
       const current = this.wordEnergy[index] ?? target;
+      // Rise fast so new words light up on their beat (especially short
+      // ones), fall slowly so completed words settle instead of blinking.
+      const rate = target > current ? 18 : 7.5;
+      const factor = 1 - Math.exp(-this.animationDelta * rate);
       return current + (target - current) * factor;
     });
   }
