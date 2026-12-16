@@ -277,7 +277,7 @@ export class LyricTimeline {
 
   private activeIndexFromStarts(starts: number[], progress: number, durationMs: number): number {
     const timeInLine = progress * durationMs;
-    let active = 0;
+    let active = -1;
     for (let index = 0; index < starts.length; index += 1) {
       if ((starts[index] ?? 0) <= timeInLine + 1) active = index;
     }

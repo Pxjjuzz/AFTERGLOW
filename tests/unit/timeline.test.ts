@@ -75,6 +75,21 @@ describe('LyricTimeline', () => {
     expect(frame.words[2]?.completed).toBe(false);
   });
 
+  it('keeps enhanced words upcoming until the first word timestamp', () => {
+    const timeline = new LyricTimeline(
+      lyricsFrom('[00:01.00]<00:03.00>Hello <00:04.00>world'),
+      { durationMs: 8000 },
+    );
+    for (const time of [1, 2, 2.99]) {
+      const frame = timeline.getFrame(time);
+      expect(frame.line?.text).toBe('Hello world');
+      expect(frame.words.every((word) => !word.active && !word.completed && word.reveal === 0)).toBe(true);
+    }
+    expect(timeline.getFrame(3).words[0]?.active).toBe(true);
+    expect(timeline.getFrame(4).words[1]?.active).toBe(true);
+    expect(timeline.getFrame(2).words.some((word) => word.active)).toBe(false);
+  });
+
   it('repeats a merged lyric at its own timestamp', () => {
     const repeated = lyricsFrom('[00:01.00][00:06.00]Echo');
     const timeline = new LyricTimeline(repeated, { durationMs: 12_000 });
