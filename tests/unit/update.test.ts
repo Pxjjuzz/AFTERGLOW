@@ -9,6 +9,25 @@ describe('update detection', () => {
     expect(compareVersions('2.4', '2.4.0')).toBe(0);
   });
 
+  it('offers a stable release to users on a prerelease of the same version', () => {
+    expect(compareVersions('2.6.3', '2.6.3-beta.1')).toBeGreaterThan(0);
+    expect(compareVersions('2.6.3-beta.1', '2.6.3')).toBeLessThan(0);
+    const update = latestUpdateFromRelease({
+      tag_name: 'v2.6.3',
+      html_url: 'https://github.com/Pxjjuzz/AFTERGLOW/releases/tag/v2.6.3',
+    }, '2.6.3-beta.1');
+    expect(update?.version).toBe('2.6.3');
+  });
+
+  it('orders prerelease identifiers numerically and ignores build metadata', () => {
+    expect(compareVersions('2.6.3-beta.10', '2.6.3-beta.2')).toBeGreaterThan(0);
+    expect(compareVersions('2.6.3-beta', '2.6.3-beta.1')).toBeLessThan(0);
+    expect(compareVersions('2.6.3-1', '2.6.3-alpha')).toBeLessThan(0);
+    expect(compareVersions('2.6.3-rc.1', '2.6.3-beta.10')).toBeGreaterThan(0);
+    expect(compareVersions('2.6.3+build.1', '2.6.3+build.2')).toBe(0);
+    expect(compareVersions('2.6.3-beta.1+build.1', '2.6.3-beta.1+build.2')).toBe(0);
+  });
+
   it('offers the setup asset from a newer release', () => {
     const release = {
       tag_name: 'v2.5.0',

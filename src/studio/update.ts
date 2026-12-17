@@ -17,6 +17,7 @@ function versionParts(value: string): number[] {
   return value
     .trim()
     .replace(/^v/i, '')
+    .split('+')[0]!
     .split('-')[0]!
     .split('.')
     .map((part) => Number.parseInt(part, 10) || 0);
@@ -30,6 +31,30 @@ export function compareVersions(a: string, b: string): number {
   for (let i = 0; i < length; i += 1) {
     const diff = (left[i] ?? 0) - (right[i] ?? 0);
     if (diff !== 0) return diff;
+  }
+  // Stable releases outrank prereleases of the same core version.
+  // Build metadata does not affect precedence.
+  const prerelease = (value: string): string[] => {
+    const version = value.trim().split('+')[0]!;
+    const dash = version.indexOf('-');
+    return dash < 0 ? [] : version.slice(dash + 1).split('.');
+  };
+  const leftPre = prerelease(a);
+  const rightPre = prerelease(b);
+  if (leftPre.length === 0 && rightPre.length === 0) return 0;
+  if (leftPre.length === 0) return 1;
+  if (rightPre.length === 0) return -1;
+  for (let i = 0; i < Math.max(leftPre.length, rightPre.length); i += 1) {
+    const l = leftPre[i];
+    const r = rightPre[i];
+    if (l === undefined) return -1;
+    if (r === undefined) return 1;
+    if (l === r) continue;
+    const lNumeric = /^\d+$/.test(l);
+    const rNumeric = /^\d+$/.test(r);
+    if (lNumeric && rNumeric) return BigInt(l) > BigInt(r) ? 1 : -1;
+    if (lNumeric !== rNumeric) return lNumeric ? -1 : 1;
+    return l > r ? 1 : -1;
   }
   return 0;
 }
