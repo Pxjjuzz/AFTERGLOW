@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Local Windows installer commands now explicitly disable automatic publishing, so building under CI does not fail for a missing GitHub token.
+
 - Update detection now offers the stable release to users running a beta or release candidate of the same version, with correct prerelease ordering and build metadata handling.
 
 ## [2.6.2] - 2026-12-15

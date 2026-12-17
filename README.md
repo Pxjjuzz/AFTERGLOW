@@ -55,9 +55,26 @@ npm run dev
 | `npm run test:e2e` | Package the application and run real Windows window, playback and desktop-output tests |
 | `npm run package` | Unpacked application under out |
 | `npm run make:zip` | Portable distribution |
-| `npm run make` | Windows NSIS installer under dist |
+| `npm run make` | Windows NSIS installer under dist (portable ZIP on other platforms) |
+| `npm run make:installer` | Windows NSIS installer under dist; never publishes automatically |
 
 Desktop tests open real windows, play the bundled sample, temporarily attach an output to Explorer, then exit. Each test creates its own temporary user profile. Audio is analysed in memory. Live lookups send track metadata to LRCLIB when enabled. Appearance, presets, the lyric cache, and the offline player's database stay local under the AfterGlowV2 user-data directory.
+
+## Publishing a Windows release
+
+On your Windows laptop, pull the latest `main`, then run:
+
+```powershell
+git pull --ff-only origin main
+npm ci
+npm test
+npm run lint
+npm run make:installer
+```
+
+The installer is written to `dist/AfterGlowV2-<version>-Setup.exe`, using the version in `package.json`. Both installer build commands only build files; they do not publish a GitHub release. After testing the installer, create a GitHub release with the matching `v<version>` tag and attach that EXE. Publish it as a stable release to make it available to the app's update check.
+
+Pushing commits or changing `package.json` alone does not trigger the popup. Installed version 2.6.1 and later check on launch and when the app regains focus, at most once per 30 minutes. Dismissed versions stay hidden. Builds before 2.6.1 require a manual upgrade because their release checks were blocked.
 
 ## Implementation and validation
 

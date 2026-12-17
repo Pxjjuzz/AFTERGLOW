@@ -14,7 +14,7 @@ const run = (command) => {
 run('npx electron-forge package');
 
 if (process.platform === 'win32') {
-  run('npx electron-builder --prepackaged out/AfterGlowV2-win32-x64 --config electron-builder.yml');
+  run('npx electron-builder --prepackaged out/AfterGlowV2-win32-x64 --config electron-builder.yml --publish never');
 } else {
   run('npx electron-forge make');
 }

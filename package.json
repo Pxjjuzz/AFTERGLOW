@@ -15,7 +15,7 @@
     "package": "electron-forge package",
     "make": "node scripts/make.mjs",
     "make:zip": "electron-forge make",
-    "make:installer": "npm run package && electron-builder --prepackaged out/AfterGlowV2-win32-x64 --config electron-builder.yml",
+    "make:installer": "npm run package && electron-builder --prepackaged out/AfterGlowV2-win32-x64 --config electron-builder.yml --publish never",
     "lint": "tsc --noEmit && eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

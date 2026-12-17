@@ -18,7 +18,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run lint
-      - run: npm run make:installer -- --publish never
+      - run: npm run make:installer
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer
