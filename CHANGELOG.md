@@ -5,6 +5,13 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.4] - Unreleased
+
+### Fixed
+
+- Failed update checks now retry when returning to the app instead of starting a 30-minute cooldown while offline or after a temporary GitHub error.
+- Update checks keep working when local storage is unavailable, ignore invalid or future saved timestamps, and avoid duplicate requests from overlapping focus and visibility events.
+
 ## [2.6.3] - Unreleased
 
 ### Fixed

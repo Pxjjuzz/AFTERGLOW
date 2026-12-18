@@ -7,13 +7,12 @@ import { loadLook, lookKey, useDesktop, useSignal } from "./runtime";
 import "./studio.css";
 import { changeScene } from './transition';
 import {
-  LATEST_RELEASE_URL,
   PROFILE_URL,
   RELEASES_URL,
   REPO_URL,
-  latestUpdateFromRelease,
   type UpdateInfo,
 } from "./update";
+import { createUpdateChecker } from "./updateChecker";
 import { romanizeHindi, setRomanizationEnabled } from '@/features/lyrics/romanizeHindi';
 
 const lyricTypes: Array<{
@@ -171,31 +170,15 @@ export function Studio() {
     return () => window.removeEventListener("keydown", close);
   }, []);
   // Quietly check GitHub for a newer release on launch, and again when
-  // the window regains focus (throttled to once per 30 minutes).
+  // the window regains focus (successful checks throttled to once per 30 minutes).
   // Dismissing a version remembers it, so the popup shows at most once
   // per release no matter how often the check runs.
   useEffect(() => {
     let cancelled = false;
+    const checkForUpdate = createUpdateChecker(() => window.afterglow.app.getVersion());
     const check = async () => {
-      try {
-        const last = Number(localStorage.getItem("afterglow.update.lastCheckAt") ?? 0);
-        if (Date.now() - last < 30 * 60 * 1000) return;
-        localStorage.setItem("afterglow.update.lastCheckAt", String(Date.now()));
-        const [version, response] = await Promise.all([
-          window.afterglow.app.getVersion(),
-          fetch(LATEST_RELEASE_URL, {
-            headers: { Accept: "application/vnd.github+json" },
-            signal: AbortSignal.timeout(8000),
-          }),
-        ]);
-        if (!response.ok) return;
-        const info = latestUpdateFromRelease(await response.json(), version);
-        if (!info || cancelled) return;
-        if (localStorage.getItem("afterglow.update.dismissedVersion") === info.version) return;
-        setUpdateInfo(info);
-      } catch {
-        // Offline or GitHub is having a day — stay quiet and retry later.
-      }
+      const info = await checkForUpdate();
+      if (info && !cancelled) setUpdateInfo(info);
     };
     void check();
     const onFocus = () => void check();

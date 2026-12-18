@@ -14,7 +14,7 @@ Run the Windows installer in `dist`, or start `out\AfterGlowV2-win32-x64\aftergl
 - **Vision** sets thin handwritten script word by word over dark, smoky bokeh with photographic blooms that open as the words arrive and change with each line, in the style of lyricsvision videos.
 - **Scenes** lets you audition Flux, Constellation, Pulse, Bloom, Spectrum, Noir and Echo and apply one to the active output. Saved presets can also be applied there. The tab is unavailable while Editorial, Daisies or Vision is active, since those types include their own background.
 - **Customize** edits the current look in place, including the background scene. Save a named preset and reapply it from Customize → Presets or the Scenes tab. Use the Output section to position or scale a click-through overlay while the studio remains interactive.
-- **Updates** are checked against GitHub releases quietly in the background (at launch and when the window regains focus, throttled to every 30 minutes). When a newer version exists, a one-popup-per-version notice offers the download; dismissing it remembers that version.
+- **Updates** are checked against GitHub releases quietly in the background (at launch and when the window regains focus, successful checks throttled to every 30 minutes). When a newer version exists, a one-popup-per-version notice offers the download; dismissing it remembers that version.
 - **Settings → About** introduces Prajwal, the developer, with version info and links to this repo and its releases.
 - **Settings → Audio** controls capture and media-session detection. Use Windows Sound settings to change the monitored default playback endpoint.
 - **Settings → Lyrics** controls LRCLIB lookup, timing, type and position. Import a local LRC against the current media session. Matched plain text can be read in Settings. The stage follows line timestamps or enhanced LRC word timestamps. For line-only lyrics, estimated word timing is kept inside the sung portion of each line so an instrumental gap before the next line cannot drag the previous line's words late. LRCLIB search also retries with YouTube-cleaned titles (dropping "(Official Music Video)", "- YouTube", 4K/VEVO/Topic junk) and free-text queries when the raw title finds nothing.
@@ -74,7 +74,7 @@ npm run make:installer
 
 The installer is written to `dist/AfterGlowV2-<version>-Setup.exe`, using the version in `package.json`. Both installer build commands only build files; they do not publish a GitHub release. After testing the installer, create a GitHub release with the matching `v<version>` tag and attach that EXE. Publish it as a stable release to make it available to the app's update check.
 
-Pushing commits or changing `package.json` alone does not trigger the popup. Installed version 2.6.1 and later check on launch and when the app regains focus, at most once per 30 minutes. Dismissed versions stay hidden. Builds before 2.6.1 require a manual upgrade because their release checks were blocked.
+Pushing commits or changing `package.json` alone does not trigger the popup. Installed version 2.6.1 and later check on launch and when the app regains focus. Starting with 2.6.4, only successful checks start the 30-minute cooldown; failed checks retry the next time the app regains focus or becomes visible. Dismissed versions stay hidden. Builds before 2.6.1 require a manual upgrade because their release checks were blocked.
 
 ## Implementation and validation
 
