@@ -108,6 +108,28 @@ describe('LyricTimeline', () => {
     expect(fallback[0]?.durationMs).toBe(5000);
   });
 
+  it('finishes the final lyric at the known song end, even inside the fallback tail', () => {
+    const timeline = new LyricTimeline(LYRICS, { durationMs: 12_000 });
+    expect(timeline.lines[2]?.endMs).toBe(12_000);
+    expect(timeline.queryDurationMs).toBe(12_000);
+    expect(timeline.getFrame(12).lineProgress).toBe(1);
+    expect(timeline.getFrame(12).words.every((word) => word.reveal === 1)).toBe(true);
+  });
+
+  it('honors a known end less than the minimum line window after the final lyric', () => {
+    const timed = buildTimedLines(LYRICS, 10_100);
+    expect(timed[2]?.endMs).toBe(10_100);
+    expect(timed[2]?.durationMs).toBe(100);
+    expect(timed[1]?.endMs).toBe(10_000);
+  });
+
+  it.each([0, 9000, 10_000, Number.NaN, Number.POSITIVE_INFINITY])(
+    'uses the fallback when duration %s cannot end the final lyric', (durationMs) => {
+      const timed = buildTimedLines(LYRICS, durationMs, 4000);
+      expect(timed[2]?.endMs).toBe(14_000);
+    },
+  );
+
   it('returns an empty frame before the first lyric', () => {
     const late = lyricsFrom('[00:05.00]Late');
     const timeline = new LyricTimeline(late, { durationMs: 10_000 });

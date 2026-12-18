@@ -5,6 +5,12 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.5] - Unreleased
+
+### Fixed
+
+- The final lyric line now ends at the known song duration instead of extending its animation beyond playback with the fallback tail. Unknown or invalid durations still use the fallback.
+
 ## [2.6.4] - Unreleased
 
 ### Fixed

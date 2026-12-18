@@ -134,8 +134,10 @@ export function buildTimedLines(
   const source = lyrics.lines;
   return source.map((line, index) => {
     const next = source[index + 1];
-    const naturalEnd = next ? next.startMs : Math.max(line.startMs + fallbackTailMs, durationMs);
-    const endMs = Math.max(line.startMs + 260, naturalEnd);
+    const hasKnownSongEnd = !next && Number.isFinite(durationMs) && durationMs > line.startMs;
+    const naturalEnd = next ? next.startMs : line.startMs + fallbackTailMs;
+    // The fallback and minimum window must not extend a final line past the audio.
+    const endMs = hasKnownSongEnd ? durationMs : Math.max(line.startMs + 260, naturalEnd);
     const durationMsForLine = endMs - line.startMs;
     return {
       ...line,
