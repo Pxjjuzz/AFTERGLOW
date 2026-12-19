@@ -5,6 +5,20 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.7] - 2026-12-19
+
+### Changed
+
+- Vision's handwritten script now keeps one consistent smaller size on every
+  line: short phrases no longer grow, and only an extreme line longer than
+  the stage shrinks gently to fit.
+
+### Fixed
+
+- Vision words now fade in at their fixed positions instead of sliding,
+  dropping or re-centring as each word arrives, so the line no longer shakes
+  while it is being written.
+
 ## [2.6.6] - 2026-12-19
 
 ### Changed

@@ -48,7 +48,10 @@ export function layoutVisionWords(
 }
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
-const easeOut = (v: number): number => 1 - Math.pow(1 - clamp01(v), 3);
+const smooth = (v: number): number => {
+  const t = clamp01(v);
+  return t * t * (3 - 2 * t);
+};
 
 // Openly licensed, thin signature lettering, bundled for offline output.
 export const VISION_FONT = 'WindSong';
@@ -165,14 +168,15 @@ export function drawVision(
   ctx.restore();
   if (!frame || !showLyrics) return '';
 
-  // One compact line always: the script shrinks to fit the left stage
-  // instead of wrapping into stacked rows.
-  const baseFontSize = Math.min(w * 0.056, h * 0.1);
+  // One compact line in a consistent size: every phrase uses the same smaller
+  // script, whatever its length, and only an extreme line longer than the
+  // stage shrinks gently to fit.
+  const baseFontSize = Math.min(w * 0.036, h * 0.068);
   const font = (size: number) => `${size}px "${VISION_FONT}", cursive`;
   ctx.font = font(baseFontSize);
   const measured = frame.line.words.map(word => ctx.measureText(word).width);
   const layout = layoutVisionWords(frame.line.words, measured, baseFontSize, w * 0.52);
-  const { fontSize, gap } = layout;
+  const { fontSize } = layout;
   ctx.font = font(fontSize);
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
 
@@ -181,7 +185,7 @@ export function drawVision(
   const reveal = (index: number) => {
     const at = frame.starts[index]!;
     if (reduced) return timeMs >= at ? 1 : 0;
-    return easeOut((timeMs - at) / 220);
+    return smooth((timeMs - at) / 240);
   };
   const end = lines[frame.index + 1]?.startMs ?? frame.line.startMs + 6000;
   const exitDuration = Math.min(420, Math.max(120, (end - frame.line.startMs) * 0.22));
@@ -189,13 +193,14 @@ export function drawVision(
   const exit = exitRaw * exitRaw * (3 - 2 * exitRaw);
   const centerX = w * 0.285;
   const baseline = h * 0.505;
-  const width = visible.reduce((sum, box, i) => sum + (box.width + (i ? gap : 0)) * reveal(box.index), 0);
-  let x = centerX - width / 2;
+  // Words are laid out for the whole phrase up front and fade in place, so
+  // nothing slides, drops or re-centres while the line is being written.
+  const startX = centerX - layout.width / 2;
+  const y = baseline - exit * fontSize * 0.14;
   for (const box of visible) {
     const a = reveal(box.index);
     const alpha = a * (1 - exit);
-    const rise = (1 - a + exit) * fontSize * 0.14;
-    const y = baseline - rise;
+    const x = startX + box.x;
     // Faint oversized echo, clipped to the margin left of the line so it
     // reads as a trailing reflection rather than a double exposure.
     if (a > 0 && x > fontSize * 0.5) {
@@ -230,7 +235,6 @@ export function drawVision(
       const sparkle = Math.max(0, Math.sin(Math.min(1, age) * Math.PI));
       glint(ctx, x + box.width * 0.72, y - fontSize * 0.24, fontSize * 0.3, sparkle * (1 - exit) * 0.7);
     }
-    x += (box.width + gap) * a;
   }
   return frame.line.text;
 }
