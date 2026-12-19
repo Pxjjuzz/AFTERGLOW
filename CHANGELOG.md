@@ -5,32 +5,16 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.6.5] - Unreleased
-
-### Fixed
-
-- The final lyric line now ends at the known song duration instead of extending its animation beyond playback with the fallback tail. Unknown or invalid durations still use the fallback.
-
-## [2.6.4] - Unreleased
-
-### Fixed
-
-- Failed update checks now retry when returning to the app instead of starting a 30-minute cooldown while offline or after a temporary GitHub error.
-- Update checks keep working when local storage is unavailable, ignore invalid or future saved timestamps, and avoid duplicate requests from overlapping focus and visibility events.
-
-## [2.6.3] - Unreleased
-
-### Fixed
-
-- Local Windows installer commands now explicitly disable automatic publishing, so building under CI does not fail for a missing GitHub token.
-
-- Update detection now offers the stable release to users running a beta or release candidate of the same version, with correct prerelease ordering and build metadata handling.
-
-## [2.6.2] - 2026-12-15
+## [2.6.5] - 2026-12-19
 
 ### Fixed
 
 - Enhanced LRC lyrics now keep all words upcoming until the first word timestamp, preventing premature highlighting when a line starts before its vocals.
+- The final lyric line now ends at the known song duration instead of extending its animation beyond playback with the fallback tail. Unknown or invalid durations still use the fallback.
+- Update detection now offers the stable release to users running a beta or release candidate of the same version, with correct prerelease ordering and build metadata handling.
+- Failed update checks now retry when returning to the app instead of starting a 30-minute cooldown while offline or after a temporary GitHub error.
+- Update checks keep working when local storage is unavailable, ignore invalid or future saved timestamps, and avoid duplicate requests from overlapping focus and visibility events.
+- Local Windows installer commands now explicitly disable automatic publishing, so building under CI does not fail for a missing GitHub token.
 
 ## [2.6.1] - 2026-12-15
 
