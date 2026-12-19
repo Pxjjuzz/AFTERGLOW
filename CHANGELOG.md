@@ -5,6 +5,21 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.6] - 2026-12-19
+
+### Changed
+
+- Vision lyrics now write on a single line: the handwritten script scales
+  down to fit the left stage instead of wrapping into stacked rows.
+- Vision text blends into the scene as soft warm light and the left ghost
+  echo is clipped to the margin beside the line, so it no longer reads as a
+  double exposure over the words.
+
+### Fixed
+
+- Vision line exits fade and lift gently instead of squashing the script
+  into a blurry strip.
+
 ## [2.6.5] - 2026-12-19
 
 ### Fixed

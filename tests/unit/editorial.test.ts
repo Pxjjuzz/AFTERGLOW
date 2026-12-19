@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseLrc } from '@/features/lyrics/lrcParser';
 import { editorialFrame, lyricSeed } from '@/studio/editorial';
 import { readLook } from '@/studio/scenes';
-import { layoutVisionWords, visionRowOfWord } from '@/studio/vision';
+import { layoutVisionWords } from '@/studio/vision';
 
 function lines(source:string) {
   const parsed=parseLrc(source);
@@ -39,11 +39,14 @@ describe('editorial choreography',()=>{
     expect(readLook({}).edgeLighting).toBe(true);
     expect(readLook({background:true,romanize:false,edgeLighting:false})).toMatchObject({background:true,romanize:false,edgeLighting:false});
   });
-  it('wraps vision words into rows by measured width',()=>{
-    expect(visionRowOfWord([100,100,100,100],10,230)).toEqual([0,0,1,1]);
-    const layout=layoutVisionWords(['a','bb','ccc'],[50,60,70],10,130,40,52);
-    expect(layout.rows).toBe(2);
-    expect(layout.words[2]?.row).toBe(1);
-    expect(layout.words[1]?.x).toBe(60);
+  it('fits vision phrases on one line by shrinking the font',()=>{
+    const short=layoutVisionWords(['Stay'],[80],60,400);
+    expect(short.fontSize).toBe(60);
+    expect(short.words[0]?.x).toBe(0);
+    const wide=layoutVisionWords(['Every','song','creates','its','own','universe'],[140,120,190,80,110,230],60,400);
+    expect(wide.words.every((_,i)=>i===0||wide.words[i-1]!.x<wide.words[i]!.x)).toBe(true);
+    expect(wide.width).toBeCloseTo(400, 5);
+    expect(wide.fontSize).toBeLessThan(60);
+    expect(wide.gap).toBeCloseTo(wide.fontSize*0.22, 5);
   });
 });

@@ -7,59 +7,44 @@ export { lyricSeed };
 export interface VisionWordBox {
   text: string;
   x: number;
-  row: number;
   width: number;
   index: number;
 }
 
 export interface VisionLayout {
   words: VisionWordBox[];
-  rows: number;
   fontSize: number;
-  lineHeight: number;
+  gap: number;
+  width: number;
 }
 
-/** Greedy row assignment: a word wraps when it would exceed the row width. */
-export function visionRowOfWord(
-  widths: readonly number[],
-  gap: number,
-  maxRowWidth: number,
-): number[] {
-  const rows: number[] = [];
-  let row = 0;
-  let cursor = 0;
-  widths.forEach((width, i) => {
-    if (i > 0) {
-      if (cursor + gap + width > maxRowWidth) {
-        row += 1;
-        cursor = 0;
-      } else {
-        cursor += gap;
-      }
-    }
-    rows.push(row);
-    cursor += width;
-  });
-  return rows;
-}
-
+/**
+ * Fit a phrase on a single line: start from the base size and shrink the
+ * whole line until it sits inside maxWidth. Widths are measured at
+ * baseFontSize and scaled with the fitted size.
+ */
 export function layoutVisionWords(
   words: readonly string[],
   widths: readonly number[],
-  gap: number,
-  maxRowWidth: number,
-  fontSize: number,
-  lineHeight: number,
+  baseFontSize: number,
+  maxWidth: number,
+  gapRatio = 0.22,
 ): VisionLayout {
-  const rowsOfWord = visionRowOfWord(widths, gap, maxRowWidth);
-  const cursors = new Map<number, number>();
+  const baseGap = baseFontSize * gapRatio;
+  const rawWidth =
+    widths.reduce((sum, width) => sum + width, 0) + baseGap * Math.max(0, widths.length - 1);
+  const fontSize =
+    rawWidth > maxWidth && rawWidth > 0 ? baseFontSize * (maxWidth / rawWidth) : baseFontSize;
+  const gap = fontSize * gapRatio;
+  const scale = fontSize / baseFontSize;
+  let x = 0;
   const boxes: VisionWordBox[] = words.map((text, index) => {
-    const row = rowsOfWord[index] ?? 0;
-    const x = cursors.get(row) ?? 0;
-    cursors.set(row, x + (widths[index] ?? 0) + gap);
-    return { text, x, row, width: widths[index] ?? 0, index };
+    const width = (widths[index] ?? 0) * scale;
+    const box = { text, x, width, index };
+    x += width + gap;
+    return box;
   });
-  return { words: boxes, rows: (rowsOfWord.at(-1) ?? -1) + 1, fontSize, lineHeight };
+  return { words: boxes, fontSize, gap, width: Math.max(0, x - gap) };
 }
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
@@ -180,57 +165,72 @@ export function drawVision(
   ctx.restore();
   if (!frame || !showLyrics) return '';
 
-  let fontSize = Math.min(w * 0.092, h * 0.15);
-  const font = () => `${fontSize}px "${VISION_FONT}", cursive`;
-  ctx.font = font();
-  // Fit unusually long individual words without clipping their ascenders.
-  const longest = Math.max(1, ...frame.line.words.map(word => ctx.measureText(word).width));
-  fontSize *= Math.min(1, w * 0.48 / longest);
-  ctx.font = font();
-  const gap = fontSize * 0.25, lineHeight = fontSize * 0.95;
-  const layout = layoutVisionWords(frame.line.words, frame.line.words.map(word => ctx.measureText(word).width), gap, w * 0.48, fontSize, lineHeight);
-  const active = frame.starts.reduce((last, start, i) => timeMs >= start ? i : last, -1);
-  const activeRow = layout.words[active]?.row ?? 0;
-  const page = Math.floor(activeRow / 2);
-  const visible = layout.words.filter(box => Math.floor(box.row / 2) === page && timeMs >= frame.starts[box.index]!);
-  const rows = [...new Set(visible.map(box => box.row))];
-  const secondRowStart = visible.find(box => box.row % 2 === 1);
-  const rowExpansion = secondRowStart ? (reduced ? 1 : easeOut((timeMs - frame.starts[secondRowStart.index]!) / 145)) : 0;
-  const end = lines[frame.index + 1]?.startMs ?? frame.line.startMs + 6000;
-  const exitDuration = Math.min(220, (end - frame.line.startMs) * 0.15);
-  const exit = reduced ? 0 : clamp01((timeMs - end + exitDuration) / exitDuration);
-  const reveal = (index: number) => reduced ? 1 : easeOut((timeMs - frame.starts[index]!) / 145);
+  // One compact line always: the script shrinks to fit the left stage
+  // instead of wrapping into stacked rows.
+  const baseFontSize = Math.min(w * 0.056, h * 0.1);
+  const font = (size: number) => `${size}px "${VISION_FONT}", cursive`;
+  ctx.font = font(baseFontSize);
+  const measured = frame.line.words.map(word => ctx.measureText(word).width);
+  const layout = layoutVisionWords(frame.line.words, measured, baseFontSize, w * 0.52);
+  const { fontSize, gap } = layout;
+  ctx.font = font(fontSize);
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-  for (const row of rows) {
-    const words = visible.filter(box => box.row === row);
-    const width = words.reduce((sum, box, i) => sum + (box.width + (i ? gap : 0)) * reveal(box.index), 0);
-    const centerX = w * 0.285;
-    const baseline = h * 0.51 + (row % 2 - rowExpansion / 2) * lineHeight;
-    let x = centerX - width / 2;
-    for (const box of words) {
-      const a = reveal(box.index);
+
+  const active = frame.starts.reduce((last, at, i) => timeMs >= at ? i : last, -1);
+  const visible = layout.words.filter(box => box.index <= active);
+  const reveal = (index: number) => {
+    const at = frame.starts[index]!;
+    if (reduced) return timeMs >= at ? 1 : 0;
+    return easeOut((timeMs - at) / 220);
+  };
+  const end = lines[frame.index + 1]?.startMs ?? frame.line.startMs + 6000;
+  const exitDuration = Math.min(420, Math.max(120, (end - frame.line.startMs) * 0.22));
+  const exitRaw = reduced ? 0 : clamp01((timeMs - end + exitDuration) / exitDuration);
+  const exit = exitRaw * exitRaw * (3 - 2 * exitRaw);
+  const centerX = w * 0.285;
+  const baseline = h * 0.505;
+  const width = visible.reduce((sum, box, i) => sum + (box.width + (i ? gap : 0)) * reveal(box.index), 0);
+  let x = centerX - width / 2;
+  for (const box of visible) {
+    const a = reveal(box.index);
+    const alpha = a * (1 - exit);
+    const rise = (1 - a + exit) * fontSize * 0.14;
+    const y = baseline - rise;
+    // Faint oversized echo, clipped to the margin left of the line so it
+    // reads as a trailing reflection rather than a double exposure.
+    if (a > 0 && x > fontSize * 0.5) {
       ctx.save();
-      // The reference carries a faint, oversized echo clipped at the left edge.
-      ctx.globalAlpha = 0.085 * a * (1 - exit);
+      ctx.beginPath(); ctx.rect(0, 0, x - fontSize * 0.35, h); ctx.clip();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.globalAlpha = 0.07 * alpha;
       ctx.fillStyle = '#9e8ad4';
-      ctx.translate(x - w * 0.25, baseline + fontSize * 0.04); ctx.scale(1.3, 1.25);
+      ctx.translate(x - w * 0.3, y + fontSize * 0.03); ctx.scale(1.22, 1.18);
       ctx.fillText(box.text, 0, 0);
       ctx.restore();
-      ctx.save();
-      ctx.globalAlpha = a * (1 - exit);
-      ctx.fillStyle = '#fffaf6'; ctx.shadowColor = '#fff0dc';
-      ctx.shadowBlur = fontSize * (0.015 + exit * 0.35);
-      ctx.filter = `blur(${((1-a) * 0.035 + exit * 0.08) * fontSize}px)`;
-      ctx.translate(x, baseline); ctx.scale(1 + exit * 0.08, 1 - exit * 0.6);
-      ctx.fillText(box.text, 0, 0);
-      ctx.restore();
-      if (!reduced) {
-        const age = (timeMs - frame.starts[box.index]!) / 650;
-        const sparkle = Math.max(0, Math.sin(Math.min(1, age) * Math.PI));
-        glint(ctx, x + box.width * 0.72, baseline - fontSize * 0.22, fontSize * 0.32, sparkle * 0.75);
-      }
-      x += (box.width + gap) * a;
     }
+    // Soft warm halo first, then the crisp ink blended as light so bokeh and
+    // bloom highlights come through the strokes instead of sitting under a
+    // pasted-on white sticker.
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = 0.42 * alpha;
+    ctx.fillStyle = '#fff1df'; ctx.shadowColor = '#ffd6a8';
+    ctx.shadowBlur = fontSize * 0.4;
+    ctx.fillText(box.text, x, y);
+    ctx.restore();
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = 0.94 * alpha;
+    ctx.fillStyle = '#fff9f1'; ctx.shadowColor = '#ffe6c9';
+    ctx.shadowBlur = fontSize * 0.06;
+    ctx.fillText(box.text, x, y);
+    ctx.restore();
+    if (!reduced) {
+      const age = (timeMs - frame.starts[box.index]!) / 650;
+      const sparkle = Math.max(0, Math.sin(Math.min(1, age) * Math.PI));
+      glint(ctx, x + box.width * 0.72, y - fontSize * 0.24, fontSize * 0.3, sparkle * (1 - exit) * 0.7);
+    }
+    x += (box.width + gap) * a;
   }
   return frame.line.text;
 }
