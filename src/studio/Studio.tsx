@@ -27,6 +27,11 @@ const lyricTypes: Array<{
       "Words scattered as stars over the scene, lit one by one as they are sung.",
   },
   {
+    value: "starsV2",
+    name: "Constellation V2",
+    description: "Gold stars trace each phrase across black glass as light moves around the edges.",
+  },
+  {
     value: "lines",
     name: "Lines",
     description: "One line at a time, centred over the background scene.",
@@ -135,8 +140,9 @@ export function Studio() {
   );
   const [look, setLook] = useState(loadLook),
     [candidate, select] = useState<Look>(look);
-  const lyricScene=look.lyricStyle==='editorial'||look.lyricStyle==='daisies'||look.lyricStyle==='vision';
-  const lyricSceneName=look.lyricStyle==='daisies'?'Daisy paper-cut':look.lyricStyle==='vision'?'Vision':'Editorial';
+  const v2=look.lyricStyle==='starsV2';
+  const lyricScene=v2||look.lyricStyle==='editorial'||look.lyricStyle==='daisies'||look.lyricStyle==='vision';
+  const lyricSceneName=v2?'Constellation V2':look.lyricStyle==='daisies'?'Daisy paper-cut':look.lyricStyle==='vision'?'Vision':'Editorial';
   const currentLyricType =
     lyricTypes.find((type) => type.value === look.lyricStyle) ?? lyricTypes[0]!;
   const [inspector, inspect] = useState(false),
@@ -215,7 +221,7 @@ export function Studio() {
     update({
       lyricStyle,
       lyrics: true,
-      ...(["editorial", "daisies", "vision"].includes(lyricStyle) ? { fps: 60 } : {}),
+      ...(["editorial", "daisies", "vision", "starsV2"].includes(lyricStyle) ? { fps: 60 } : {}),
     });
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -332,6 +338,14 @@ export function Studio() {
         checked={look.romanize}
         change={(romanize) => update({ romanize })}
       />
+      {v2 && <>
+        <Row name="Gold colour"><input type="color" value={look.v2Gold} onChange={e=>update({v2Gold:e.target.value})}/></Row>
+        <Range name="Edge-light intensity" min={0} max={2} value={look.v2Intensity} onChange={v2Intensity=>update({v2Intensity})}/>
+        <Range name="Edge-light speed" min={0} max={2} value={look.v2Speed} onChange={v2Speed=>update({v2Speed})}/>
+        <Range name="Bloom strength" min={0} max={2} value={look.v2Bloom} onChange={v2Bloom=>update({v2Bloom})}/>
+        <Range name="Constellation scale" min={0.7} max={1.2} value={look.v2Scale} onChange={v2Scale=>update({v2Scale})}/>
+        <Range name="Active-word emphasis" min={1.5} max={3} value={look.v2Emphasis} onChange={v2Emphasis=>update({v2Emphasis})}/>
+      </>}
       {!lyricScene && (
         <Toggle
           name="Edge lighting"
@@ -341,7 +355,7 @@ export function Studio() {
       )}
       {look.lyrics && (
         <>
-          {showStyle && <Row name="Lyrics style"><select aria-label="Lyrics style" value={look.lyricStyle} onChange={e=>setLyricStyle(e.target.value as Look['lyricStyle'])}><option value="stars">Constellation words</option><option value="lines">Lines</option><option value="editorial">Editorial — burgundy & mauve</option><option value="daisies">Daisies — paper-cut garden</option><option value="vision">Vision — handwritten blooms</option></select></Row>}
+          {showStyle && <Row name="Lyrics style"><select aria-label="Lyrics style" value={look.lyricStyle} onChange={e=>setLyricStyle(e.target.value as Look['lyricStyle'])}><option value="stars">Constellation words</option><option value="starsV2">Constellation V2</option><option value="lines">Lines</option><option value="editorial">Editorial — burgundy & mauve</option><option value="daisies">Daisies — paper-cut garden</option><option value="vision">Vision — handwritten blooms</option></select></Row>}
           {lyricScene?<p className="style-note">{look.lyricStyle==='daisies'?'Layered daisies, greenery and paper-cut words. Lyric cues shape the garden palette and layout.':'A complete typographic scene with its own background.'} Layouts repeat consistently for a song. Word pacing is estimated unless your lyrics include word timestamps.</p>:<>
           <Row name="Typeface">
             <select
@@ -589,7 +603,7 @@ export function Studio() {
             <div className="scene-caption">
               <small>Current scene</small>
               <h2>{lyricScene?lyricSceneName:look.scene}</h2>
-              <p>{look.lyricStyle==='daisies'?'A living paper garden, choreographed to each phrase.':look.lyricStyle==='vision'?'Handwritten words over blooming flowers and soft prism light.':look.lyricStyle==='editorial'?'Burgundy, mauve and phrase-led kinetic typography.':scenes[look.scene]}</p>
+              <p>{v2?currentLyricType.description:look.lyricStyle==='daisies'?'A living paper garden, choreographed to each phrase.':look.lyricStyle==='vision'?'Handwritten words over blooming flowers and soft prism light.':look.lyricStyle==='editorial'?'Burgundy, mauve and phrase-led kinetic typography.':scenes[look.scene]}</p>
             </div>
             <button
               aria-expanded={inspector}
@@ -635,7 +649,7 @@ export function Studio() {
           <div className="section-title">
             <div>
               <h1>Lyrics type</h1>
-              <p className="page-subtitle">Pick how the words appear. Scenes and edge lighting apply to Constellation words and Lines.</p>
+              <p className="page-subtitle">Pick how the words appear. Constellation V2 includes its own edge lighting.</p>
             </div>
             <span>{lyricTypes.length} types</span>
           </div>

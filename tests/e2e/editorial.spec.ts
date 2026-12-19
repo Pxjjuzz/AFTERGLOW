@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-for(const style of ['editorial','daisies','vision'] as const) test(`${style} has visible lyrics, its own background, persistence and keyboard picker`,async()=>{
+for(const style of ['editorial','daisies','vision','starsV2'] as const) test(`${style} has visible lyrics, its own background, persistence and keyboard picker`,async()=>{
   const profile=await mkdtemp(path.join(tmpdir(),'afterglow-editorial-'));
   const media=path.join(profile,'media.json');
   const lrc=path.join(profile,'lyrics.lrc');
@@ -42,6 +42,35 @@ for(const style of ['editorial','daisies','vision'] as const) test(`${style} has
     await page.reload();
     await expect(page.getByTestId(style+'-lyrics')).toBeVisible();
     await expect(page.getByTestId('active-lyric')).toHaveText('tumse karta hoon pyaar');
+    if(style==='starsV2') {
+      const canvas=page.getByTestId('starsV2-lyrics');
+      const capture=async(position:number,name:string)=>{
+        await writeFile(media,JSON.stringify({sessions:[{id:'Test.exe',app:'Test.exe',title:'Test Song',artist:'Test',album:'',status:'paused',position,duration:120}]}));
+        await expect.poll(()=>page.evaluate(async()=>(await window.afterglow.auto.getStatus()).currentTrack?.position)).toBe(position);
+        await expect(canvas).toHaveAttribute('data-position',String(position*1000));
+        await canvas.screenshot({path:test.info().outputPath(name+'.png')});
+        return canvas.evaluate(el=>{
+          const c=el as HTMLCanvasElement;
+          const data=c.getContext('2d')!.getImageData(0,0,c.width,c.height).data;
+          const samples:number[]=[];
+          for(let i=0;i<data.length;i+=64)samples.push(data[i]!);
+          return samples;
+        });
+      };
+      const opening=await capture(0.3,'opening');
+      const full=await capture(4,'full');
+      const difference=(frame:number[])=>frame.reduce((sum,n,i)=>sum+Math.abs(n-opening[i]!),0)/frame.length;
+      expect(difference(full)).toBeGreaterThan(1);
+      await capture(4.99,'reset');
+      await capture(5.12,'next');
+      // Chromium can round antialiased edge pixels differently after readback.
+      expect(difference(await capture(0.3,'replay'))).toBeLessThan(.1);
+      await page.getByRole('button',{name:'Customize',exact:true}).click();
+      await page.locator('summary').filter({hasText:/^Lyrics$/}).click();
+      await expect(page.getByLabel('Gold colour')).toBeVisible();
+      await page.getByLabel('Lyrics style',{exact:true}).selectOption('stars');
+      await expect(page.getByTestId('star-lyrics')).toBeVisible();
+    }
     if(style==='vision') {
       const canvas = page.getByTestId('vision-lyrics');
       await expect(canvas).toHaveAttribute('data-video-ready', 'true');

@@ -1,6 +1,7 @@
 import { useEffect,useRef,type RefObject } from 'react';
 import { parseLrc } from '@/features/lyrics/lrcParser';
 import { drawEditorial,lyricSeed } from './editorial';
+import { createConstellationV2 } from './constellationV2';
 import { drawDaisies } from './daisies';
 import type { Signal } from './Stage';
 import type { Look } from './scenes';
@@ -14,6 +15,7 @@ export function LyricScene({signal,look,paused}:{signal:RefObject<Signal>;look:L
     if(!el||!ctx)return;
     let source='',lines:import('@/features/lyrics/lrcParser').LyricLine[]=[],seed=0,id=0,last=0,disposed=false;
     const reduced=look.reduced||matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const draw=look.lyricStyle==='starsV2'?createConstellationV2(look):look.lyricStyle==='daisies'?drawDaisies:drawEditorial;
     const paint=(now:number)=>{
       id=requestAnimationFrame(paint);
       if(document.hidden||now-last<1000/look.fps-1)return;
@@ -22,14 +24,14 @@ export function LyricScene({signal,look,paused}:{signal:RefObject<Signal>;look:L
       if(sample.lrc!==source){source=sample.lrc;const parsed=parseLrc(source);lines=parsed.ok?parsed.lyrics.lines:[];seed=lyricSeed(source);frozen.current=null;}
       const time=sample.time*1000+(sample.playing?Math.max(0,Date.now()-sample.at):0)-look.offset;
       if(!paused)frozen.current=null;else frozen.current??=time;
-      const draw=look.lyricStyle==='daisies'?drawDaisies:drawEditorial;
-      const text=draw(ctx,el.clientWidth,el.clientHeight,lines,frozen.current??time,seed,reduced,look.lyrics);
+      const text=draw(ctx,el.clientWidth,el.clientHeight,lines,frozen.current??time,seed,reduced,look.lyrics,sample.audio.level);
+      if(look.lyricStyle==='starsV2' && !sample.playing)el.dataset.position=String(frozen.current??time);
       if(label.current&&label.current.textContent!==text)label.current.textContent=text;
     };
     const resize=()=>{const d=Math.min(devicePixelRatio,2);el.width=Math.max(1,Math.round(el.clientWidth*d));el.height=Math.max(1,Math.round(el.clientHeight*d));ctx.setTransform(d,0,0,d,0,0);};
     const observer=new ResizeObserver(resize);observer.observe(el);resize();
     void Promise.all(['600','700','italic 300'].map(weight=>document.fonts.load(weight+' 48px "Cormorant Garamond"'))).then(()=>document.fonts.load('700 48px "Inter"')).finally(()=>{if(!disposed)id=requestAnimationFrame(paint);});
     return ()=>{disposed=true;observer.disconnect();cancelAnimationFrame(id);};
-  },[signal,look.offset,look.fps,look.reduced,look.lyrics,look.lyricStyle,look.romanize,paused]);
+  },[signal,look,paused]);
   return <><canvas className="studio-canvas" ref={canvas} data-testid={look.lyricStyle+'-lyrics'}/><span ref={label} className="sr-only" data-testid="active-lyric" aria-live="polite"/></>;
 }

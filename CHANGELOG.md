@@ -5,6 +5,12 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.0] - 2026-12-19
+
+### Added
+
+- Constellation V2 builds a gold star map word by word on black, with a moving rim and controls for colour, intensity, speed, bloom, scale and emphasis. The original Constellation words remains the default.
+
 ## [2.6.7] - 2026-12-19
 
 ### Changed

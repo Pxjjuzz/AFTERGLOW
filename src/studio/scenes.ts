@@ -17,7 +17,13 @@ export interface Look {
   sensitivity: number;
   hue: number;
   lyrics: boolean;
-  lyricStyle: 'stars'|'lines'|'editorial'|'daisies'|'vision';
+  lyricStyle: 'stars'|'lines'|'editorial'|'daisies'|'vision'|'starsV2';
+  v2Gold: string;
+  v2Intensity: number;
+  v2Speed: number;
+  v2Bloom: number;
+  v2Scale: number;
+  v2Emphasis: number;
   /** Romanize non-Latin lyrics to English letters for display. */
   romanize: boolean;
   /** Edge lighting bars (Constellation words and Lines only). */
@@ -43,6 +49,12 @@ export const initialLook: Look = {
   hue: 0,
   lyrics: true,
   lyricStyle: 'stars',
+  v2Gold: '#e8d89e',
+  v2Intensity: 1,
+  v2Speed: 1,
+  v2Bloom: 1,
+  v2Scale: 1,
+  v2Emphasis: 2.25,
   romanize: true,
   edgeLighting: true,
   // Backgrounds start off; they can be turned on for the first two lyrics
@@ -67,6 +79,11 @@ export function readLook(raw: unknown): Look {
   const o = raw as Partial<Look>;
   if (o.scene && Object.hasOwn(scenes, o.scene)) out.scene = o.scene;
   for (const [key, min, max] of [
+    ["v2Intensity", 0, 2],
+    ["v2Speed", 0, 2],
+    ["v2Bloom", 0, 2],
+    ["v2Scale", 0.7, 1.2],
+    ["v2Emphasis", 1.5, 3],
     ["intensity", 0.1, 2],
     ["speed", 0, 2],
     ["sensitivity", 0.2, 3],
@@ -90,7 +107,8 @@ export function readLook(raw: unknown): Look {
   if (typeof o.lyrics === "boolean") out.lyrics = o.lyrics;
   if (typeof o.romanize === "boolean") out.romanize = o.romanize;
   if (typeof o.edgeLighting === "boolean") out.edgeLighting = o.edgeLighting;
-  if (o.lyricStyle==='lines'||o.lyricStyle==='editorial'||o.lyricStyle==='daisies'||o.lyricStyle==='vision')out.lyricStyle=o.lyricStyle;
+  if (typeof o.v2Gold==='string' && /^#[a-f0-9]{6}$/i.test(o.v2Gold)) out.v2Gold=o.v2Gold;
+  if (o.lyricStyle==='starsV2'||o.lyricStyle==='lines'||o.lyricStyle==='editorial'||o.lyricStyle==='daisies'||o.lyricStyle==='vision')out.lyricStyle=o.lyricStyle;
   if (typeof o.background === "boolean") out.background = o.background;
   if (typeof o.reduced === "boolean") out.reduced = o.reduced;
   return out;
