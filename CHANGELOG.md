@@ -5,6 +5,15 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.2] - 2026-12-20
+
+### Changed
+
+- Reduced idle and active resource use: system-audio loopback capture now starts only while a saved output or lyric experience actually needs it, and stops when hidden or paused.
+- Constellation previews render once instead of twice, honor the preview frame-rate limit, and reuse cached glow sprites; Vision and Daisies cache their static garden, glow and prism layers while lyrics animate.
+- Paused Vision and Lyric scene previews stop repainting until the lyrics change, and Vision loads only the current and next clip.
+- The hidden automatic overlay is released after 30 seconds of inactivity and recreated when needed; quick reopens still reuse the warm window.
+
 ## [2.7.1] - 2026-12-20
 
 ### Changed

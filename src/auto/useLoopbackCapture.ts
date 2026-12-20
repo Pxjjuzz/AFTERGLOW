@@ -90,21 +90,35 @@ export function useLoopbackCapture(enabled: boolean): LoopbackCapture {
         const binHz = audioContext.sampleRate / 2 / data.length;
         const bin = (hz: number): number =>
           Math.max(0, Math.min(data.length - 1, Math.round(hz / binHz)));
+        const bassRange = [bin(30), bin(160)] as const;
+        const midRange = [bin(160), bin(2000)] as const;
+        const trebleRange = [bin(2000), bin(8000)] as const;
+        // Band boundaries depend only on the sample rate; resolve them once
+        // instead of recomputing 112 powers on every 48 ms tick.
+        const spectrumRanges = Array.from({ length: 56 }, (_, i) => {
+          const start = bin(40 * 300 ** (i / 56));
+          const end = bin(40 * 300 ** ((i + 1) / 56)) + 1;
+          return [start, end] as const;
+        });
 
         report('active', null);
 
         let peak = 0.25, previousBass = 0, envelope = 0;
+        const bins = new Array<number>(spectrumRanges.length);
         timer = window.setInterval(() => {
           analyser.getByteFrequencyData(data);
-          const bass = averageBand(data, bin(30), bin(160));
-          const mid = averageBand(data, bin(160), bin(2000));
-          const treble = averageBand(data, bin(2000), bin(8000));
+          const bass = averageBand(data, bassRange[0], bassRange[1]);
+          const mid = averageBand(data, midRange[0], midRange[1]);
+          const treble = averageBand(data, trebleRange[0], trebleRange[1]);
           const level = Math.min(1, bass * 0.45 + mid * 0.4 + treble * 0.15);
           peak = Math.max(.25, level, peak*.995);
           const beat = bass-previousBass > Math.max(.035,envelope*.7) ? 1 : levelsRef.current.beat*.74;
           envelope = envelope*.94+Math.abs(bass-previousBass)*.06;
           previousBass = bass;
-          const bins = Array.from({length:56},(_,i) => averageBand(data,bin(40*300**(i/56)),bin(40*300**((i+1)/56))+1));
+          for (let i = 0; i < spectrumRanges.length; i += 1) {
+            const range = spectrumRanges[i]!;
+            bins[i] = averageBand(data, range[0], range[1]);
+          }
           levelsRef.current = level < .003 ? {...silence} : { level:level/peak, bass, mid, treble, beat, bins };
           window.afterglow.auto.reportAudioLevel(levelsRef.current);
         }, 48);

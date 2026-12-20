@@ -17,8 +17,9 @@ export function LyricScene({signal,look,paused}:{signal:RefObject<Signal>;look:L
     const reduced=look.reduced||matchMedia('(prefers-reduced-motion: reduce)').matches;
     const draw=look.lyricStyle==='starsV2'?createConstellationV2(look):look.lyricStyle==='daisies'?drawDaisies:drawEditorial;
     const paint=(now:number)=>{
-      id=requestAnimationFrame(paint);
-      if(document.hidden||now-last<1000/look.fps-1)return;
+      id=0;
+      if(document.hidden){if(!paused)id=requestAnimationFrame(paint);return;}
+      if(now-last<1000/look.fps-1){id=requestAnimationFrame(paint);return;}
       last=now;
       const sample=signal.current;
       if(sample.lrc!==source){source=sample.lrc;const parsed=parseLrc(source);lines=parsed.ok?parsed.lyrics.lines:[];seed=lyricSeed(source);frozen.current=null;}
@@ -27,11 +28,16 @@ export function LyricScene({signal,look,paused}:{signal:RefObject<Signal>;look:L
       const text=draw(ctx,el.clientWidth,el.clientHeight,lines,frozen.current??time,seed,reduced,look.lyrics,sample.audio.level);
       if(look.lyricStyle==='starsV2' && !sample.playing)el.dataset.position=String(frozen.current??time);
       if(label.current&&label.current.textContent!==text)label.current.textContent=text;
+      if(!paused)id=requestAnimationFrame(paint);
     };
     const resize=()=>{const d=Math.min(devicePixelRatio,2);el.width=Math.max(1,Math.round(el.clientWidth*d));el.height=Math.max(1,Math.round(el.clientHeight*d));ctx.setTransform(d,0,0,d,0,0);};
     const observer=new ResizeObserver(resize);observer.observe(el);resize();
+    // A paused preview is a still frame. Only another lyric document needs a
+    // repaint, while the preview is paused and no animation is being drawn.
+    let watch=0;
+    if(paused)watch=window.setInterval(()=>{if(!disposed&&!document.hidden&&signal.current.lrc!==source)paint(performance.now());},250);
     void Promise.all(['500','700','800'].map(weight=>document.fonts.load(weight+' 48px "SF Pro Display"'))).then(()=>Promise.all(['600','700','italic 300'].map(weight=>document.fonts.load(weight+' 48px "Cormorant Garamond"')))).then(()=>document.fonts.load('700 48px "Inter"')).finally(()=>{if(!disposed)id=requestAnimationFrame(paint);});
-    return ()=>{disposed=true;observer.disconnect();cancelAnimationFrame(id);};
+    return ()=>{disposed=true;observer.disconnect();cancelAnimationFrame(id);window.clearInterval(watch);};
   },[signal,look,paused]);
   return <><canvas className="studio-canvas" ref={canvas} data-testid={look.lyricStyle+'-lyrics'}/><span ref={label} className="sr-only" data-testid="active-lyric" aria-live="polite"/></>;
 }

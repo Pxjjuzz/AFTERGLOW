@@ -26,20 +26,18 @@ export function VisionScene({
   const canvas = useRef<HTMLCanvasElement>(null);
   const label = useRef<HTMLSpanElement>(null);
   const frozen = useRef<number | null>(null);
-  const videos = useRef<HTMLVideoElement[]>([]);
+  const videos = useRef<Map<number, HTMLVideoElement>>(new Map());
   const state = useRef<VisionDrawState>(createVisionState());
 
   useEffect(() => {
-    const clips = CLIPS.map(url => {
-      const video = document.createElement('video');
-      video.muted = true; video.playsInline = true; video.preload = 'auto';
-      video.src = url; video.load();
-      return video;
-    });
-    videos.current = clips;
+    const loaded = videos.current;
     return () => {
-      clips.forEach(video => { video.pause(); video.removeAttribute('src'); video.load(); });
-      videos.current = [];
+      for (const video of loaded.values()) {
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+      }
+      loaded.clear();
     };
   }, []);
 
@@ -49,6 +47,30 @@ export function VisionScene({
     if (!el || !ctx) return;
     const clips = videos.current;
     const pauseClips = () => clips.forEach(video => video.pause());
+    const ensureClip = (index: number): HTMLVideoElement => {
+      let video = clips.get(index);
+      if (!video) {
+        video = document.createElement('video');
+        video.muted = true;
+        video.playsInline = true;
+        video.preload = 'auto';
+        video.src = CLIPS[index]!;
+        video.load();
+        clips.set(index, video);
+      }
+      return video;
+    };
+    // Keep only the playing clip and the next one warm instead of downloading
+    // and holding all six videos for the whole session.
+    const trimClips = (current: number, next: number) => {
+      for (const [index, video] of clips) {
+        if (index === current || index === next) continue;
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+        clips.delete(index);
+      }
+    };
     const visibility = () => { if (document.hidden) pauseClips(); };
     document.addEventListener('visibilitychange', visibility);
     let activeClip = -1;
@@ -61,8 +83,15 @@ export function VisionScene({
     let disposed = false;
     const reduced = look.reduced || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const paint = (now: number) => {
-      id = requestAnimationFrame(paint);
-      if (document.hidden || now - last < 1000 / look.fps - 1) return;
+      id = 0;
+      if (document.hidden) {
+        if (!paused) id = requestAnimationFrame(paint);
+        return;
+      }
+      if (now - last < 1000 / look.fps - 1) {
+        id = requestAnimationFrame(paint);
+        return;
+      }
       last = now;
       const sample = signal.current;
       if (sample.lrc !== source) {
@@ -78,7 +107,10 @@ export function VisionScene({
       else frozen.current ??= time;
       const at = frozen.current ?? time;
       const shot = visionShotAt(lines, at, seed, reduced);
-      const video = clips[shot.clip]!;
+      const next = visionShotAt(lines, at + shot.span, seed, reduced);
+      const video = ensureClip(shot.clip);
+      ensureClip(next.clip);
+      trimClips(shot.clip, next.clip);
       const changed = activeClip !== shot.clip;
       if (changed) { pauseClips(); activeClip = shot.clip; }
       const running = sample.playing && !paused && !reduced;
@@ -110,6 +142,9 @@ export function VisionScene({
         state.current,
       );
       if (label.current && label.current.textContent !== text) label.current.textContent = text;
+      // A paused preview is a still image: stop the loop once the clip frame
+      // is ready instead of repainting the same canvas dozens of times a second.
+      if (!paused || el.dataset.videoReady !== 'true') id = requestAnimationFrame(paint);
     };
     const resize = () => {
       const d = Math.min(devicePixelRatio, 2);
@@ -120,6 +155,16 @@ export function VisionScene({
     const observer = new ResizeObserver(resize);
     observer.observe(el);
     resize();
+    // While paused the animation loop is stopped; watch only for a new lyric
+    // document so a track change can still replace the frozen frame.
+    let watch = 0;
+    if (paused) {
+      watch = window.setInterval(() => {
+        if (!disposed && !document.hidden && signal.current.lrc !== source) {
+          paint(performance.now());
+        }
+      }, 250);
+    }
     void Promise.all([
       document.fonts.load(`400 48px "${VISION_FONT}"`),
       document.fonts.load('500 48px "Cormorant Garamond"'),
@@ -134,6 +179,7 @@ export function VisionScene({
       pauseClips();
       observer.disconnect();
       cancelAnimationFrame(id);
+      window.clearInterval(watch);
     };
   }, [signal, look.offset, look.fps, look.reduced, look.lyrics, look.lyricStyle, look.romanize, paused]);
 

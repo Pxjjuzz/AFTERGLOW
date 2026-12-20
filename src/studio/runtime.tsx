@@ -31,9 +31,16 @@ export function useDesktop() {
 export function useSignal(active: boolean, visible: boolean) {
   const [status, set] = useState<AutoStatus | null>(null);
   const signal = useRef<Signal>({ ...idle });
-  const capture = useLoopbackCapture(
-    Boolean(status?.settings.captureAudio && (active || visible || status.overlayVisible)),
+  // System loopback is expensive: Chromium keeps its capture utility
+  // processes alive once started. Only listen while an output is running or
+  // while a visible preview is following a track that is actually playing.
+  const trackPlaying = Boolean(status?.currentTrack?.playing);
+  const captureEnabled = Boolean(
+    status?.settings.captureAudio &&
+      (active ||
+        (trackPlaying && (visible || Boolean(status?.overlayVisible)))),
   );
+  const capture = useLoopbackCapture(captureEnabled);
   useEffect(() => {
     const receive = (s: AutoStatus) => {
       set(s);
@@ -50,17 +57,16 @@ export function useSignal(active: boolean, visible: boolean) {
     return off;
   }, []);
   useEffect(() => {
+    if (!active) return;
     const bus = new BroadcastChannel("afterglow.signal");
     let sentLyrics: string | undefined;
     const sync = () => {
       signal.current.audio = capture.levelsRef.current;
-      if (active) {
-        const { lrc, ...frame } = signal.current;
-        bus.postMessage(lrc === sentLyrics ? frame : { ...frame, lrc });
-        sentLyrics = lrc;
-      }
+      const { lrc, ...frame } = signal.current;
+      bus.postMessage(lrc === sentLyrics ? frame : { ...frame, lrc });
+      sentLyrics = lrc;
     };
-    const timer = active || visible ? window.setInterval(sync, 50) : undefined;
+    const timer = window.setInterval(sync, 50);
     bus.onmessage = (e) => {
       if (e.data === "ready") { sentLyrics = undefined; sync(); }
     };
@@ -68,7 +74,7 @@ export function useSignal(active: boolean, visible: boolean) {
       clearInterval(timer);
       bus.close();
     };
-  }, [active, visible, capture.levelsRef]);
+  }, [active, capture.levelsRef]);
   return { status, signal, capture };
 }
 export function Output() {

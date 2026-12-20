@@ -60,6 +60,11 @@ let desktop: Desktop | null = null;
 let quitting = false;
 let blockerId: number | null = null;
 let lastTrayKey = '';
+let overlayReleaseTimer: ReturnType<typeof setTimeout> | null = null;
+// A hidden overlay keeps a full renderer, GPU context and ~200 MB alive.
+// Release it after it has been closed long enough that quick re-opens still
+// reuse the warm window, then create a fresh one on demand.
+const OVERLAY_RELEASE_MS = 30_000;
 
 const startHidden =
   process.argv.includes('--hidden') || process.env.AFTERGLOWV2_START_HIDDEN === '1';
@@ -186,7 +191,32 @@ function createSettingsWindow(): BrowserWindow {
   return window;
 }
 
+function cancelOverlayRelease(): void {
+  if (overlayReleaseTimer !== null) {
+    clearTimeout(overlayReleaseTimer);
+    overlayReleaseTimer = null;
+  }
+}
+
+function scheduleOverlayRelease(): void {
+  cancelOverlayRelease();
+  overlayReleaseTimer = setTimeout(() => {
+    overlayReleaseTimer = null;
+    if (
+      quitting ||
+      !overlayWindow ||
+      overlayWindow.isDestroyed() ||
+      overlayWindow.isVisible()
+    ) {
+      return;
+    }
+    overlayWindow.destroy();
+    overlayWindow = null;
+  }, OVERLAY_RELEASE_MS);
+}
+
 function createOverlayWindow(): BrowserWindow {
+  cancelOverlayRelease();
   if (overlayWindow && !overlayWindow.isDestroyed()) return overlayWindow;
 
   const window = new BrowserWindow({
@@ -222,7 +252,10 @@ function createOverlayWindow(): BrowserWindow {
   });
 
   window.on('closed', () => {
-    if (overlayWindow === window) overlayWindow = null;
+    if (overlayWindow === window) {
+      overlayWindow = null;
+      cancelOverlayRelease();
+    }
   });
 
   loadRenderer(window, 'overlay');
@@ -275,12 +308,14 @@ function showOverlay(payload: OverlayPayload): void {
 function hideOverlayWindow(): void {
   if (!overlayWindow || overlayWindow.isDestroyed()) {
     stopBlocker();
+    cancelOverlayRelease();
     return;
   }
   send(overlayWindow, 'auto:overlay', null);
   overlayWindow.hide();
   overlayWindow.setAlwaysOnTop(false);
   stopBlocker();
+  scheduleOverlayRelease();
 }
 
 function showSettings(): void {
@@ -613,6 +648,7 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
   quitting = true;
+  cancelOverlayRelease();
   desktop?.dispose();
   engine?.dispose();
   engine = null;

@@ -226,6 +226,67 @@ function lyricCards(c:CanvasRenderingContext2D,w:number,h:number,frame:NonNullab
   });
 }
 
+interface GardenSlot {
+  canvas: HTMLCanvasElement;
+  context: CanvasRenderingContext2D;
+  time: number;
+}
+const gardenCaches = new WeakMap<CanvasRenderingContext2D, Map<string, GardenSlot>>();
+
+/**
+ * The paper garden (dozens of flowers, leaves and grain) changes slowly while
+ * the lyric cards animate faster. Render it into at most two offscreen frames
+ * per canvas and refresh those at ~12 fps; paused frames reuse the last one.
+ */
+function cachedGarden(
+  target: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  plan: GardenPlan,
+  time: number,
+  reduced: boolean,
+  pulse: number,
+  scale: number,
+): HTMLCanvasElement | null {
+  let cache = gardenCaches.get(target);
+  if (!cache) {
+    cache = new Map();
+    gardenCaches.set(target, cache);
+  }
+  const key = `${plan.seed}|${plan.mood}|${plan.arrangement}|${plan.flowers}|${reduced ? 1 : 0}`;
+  const pixelW = Math.max(1, Math.round(w * scale));
+  const pixelH = Math.max(1, Math.round(h * scale));
+  let slot = cache.get(key);
+  if (!slot || slot.canvas.width !== pixelW || slot.canvas.height !== pixelH) {
+    const canvas = document.createElement('canvas');
+    canvas.width = pixelW;
+    canvas.height = pixelH;
+    const context = canvas.getContext('2d');
+    if (!context) return null;
+    slot = { canvas, context, time: Number.NaN };
+  }
+  cache.delete(key);
+  cache.set(key, slot);
+  while (cache.size > 2) {
+    const oldest = cache.keys().next().value;
+    if (oldest === undefined) break;
+    cache.delete(oldest);
+  }
+  if (!(Math.abs(time - slot.time) < 80)) {
+    const frame = slot.context;
+    frame.save();
+    frame.setTransform(1, 0, 0, 1, 0, 0);
+    frame.clearRect(0, 0, pixelW, pixelH);
+    frame.restore();
+    frame.save();
+    frame.setTransform(scale, 0, 0, scale, 0, 0);
+    garden(frame, w, h, plan, time, reduced, pulse);
+    frame.restore();
+    slot.time = time;
+  }
+  return slot.canvas;
+}
+
 export function drawDaisies(c:CanvasRenderingContext2D,w:number,h:number,lines:LyricLine[],time:number,seed:number,reduced:boolean,showLyrics=true) {
   const frame=editorialFrame(lines,time,seed);
   const plan=gardenPlan(frame?.line.text??'',seed);
@@ -233,8 +294,16 @@ export function drawDaisies(c:CanvasRenderingContext2D,w:number,h:number,lines:L
   let pulse=0;
   if(frame&&!reduced)for(const start of frame.starts)if(time>=start&&time<start+500)pulse=Math.max(pulse,1-(time-start)/500);
   c.clearRect(0,0,w,h);
-  if(blend<1)garden(c,w,h,gardenPlan(lines[(frame?.index??0)-1]?.text??'',seed),time,reduced,0);
-  c.save();c.globalAlpha=blend;garden(c,w,h,plan,time,reduced,pulse);c.restore();
+  const scale=Math.abs(c.getTransform().a)||1;
+  if(blend<1) {
+    const previous=cachedGarden(c,w,h,gardenPlan(lines[(frame?.index??0)-1]?.text??'',seed),time,reduced,0,scale);
+    if(previous)c.drawImage(previous,0,0,w,h);
+  }
+  const current=cachedGarden(c,w,h,plan,time,reduced,pulse,scale);
+  if(current) {
+    if(blend<1){c.save();c.globalAlpha=blend;c.drawImage(current,0,0,w,h);c.restore();}
+    else c.drawImage(current,0,0,w,h);
+  }
   if(frame&&showLyrics)lyricCards(c,w,h,frame,time,reduced,plan.seed);
   return frame&&showLyrics?frame.line.text:'';
 }

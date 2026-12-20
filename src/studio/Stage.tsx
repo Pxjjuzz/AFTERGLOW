@@ -78,6 +78,21 @@ export function Stage(props: {look:Look;signal:RefObject<Signal>;still?:boolean;
     return () => clearInterval(timer);
   }, [props.signal, wantSample, paused, v2]);
   const signal = wantSample ? effective : props.signal;
+  // With no scene background, SceneStage only painted an opaque plate behind
+  // the Constellation canvas. Let CSS hold that plate and render the words
+  // once instead of running a second animation loop underneath them.
+  if (props.look.lyricStyle === 'stars' && !props.still && !props.look.background) {
+    return (
+      <div
+        className="scene-surface"
+        role="img"
+        aria-label="Constellation words"
+        style={props.transparent ? undefined : { backgroundColor: '#101010' }}
+      >
+        {props.look.lyrics && <StarLyrics signal={signal} look={props.look} paused={paused} />}
+      </div>
+    );
+  }
   if (props.look.lyricStyle==='starsV2' && !props.still) return <div className="scene-surface" role="img" aria-label="Constellation V2"><LyricScene signal={signal} look={props.look} paused={paused}/></div>;
   if (props.look.lyricStyle==='vision' && !props.still) return <div className="scene-surface" role="img" aria-label="Vision handwritten lyric animation"><VisionScene signal={signal} look={props.look} paused={paused}/></div>;
   if ((props.look.lyricStyle==='editorial'||props.look.lyricStyle==='daisies') && !props.still) return <div className="scene-surface" role="img" aria-label={props.look.lyricStyle==='daisies'?'Daisy paper-cut lyric animation':'Editorial lyric animation'}><LyricScene signal={signal} look={props.look} paused={paused}/></div>;

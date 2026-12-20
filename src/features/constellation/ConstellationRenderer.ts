@@ -22,6 +22,8 @@ export interface RendererConfig {
   lyricsOnly?: boolean;
   /** Top/bottom edge lighting bars. Defaults to on (except ember style). */
   edgeLighting?: boolean;
+  /** Optional frame rate cap for preview surfaces. */
+  fps?: number;
   sample: () => PlaybackSample;
   levels?: () => SpectrumLevels;
   onLineChange?: (lineIndex: number, line: TimedLine | null) => void;
@@ -152,6 +154,21 @@ function makeGlowSprite(): HTMLCanvasElement {
   return canvas;
 }
 
+function makeTravelerGlowSprite(): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const context = canvas.getContext('2d');
+  if (!context) return canvas;
+  const gradient = context.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gradient.addColorStop(0, 'rgba(255,255,255,0.92)');
+  gradient.addColorStop(0.28, `rgba(${EDGE_CORE},0.55)`);
+  gradient.addColorStop(1, `rgba(${STAGE_TINT},0)`);
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 128, 128);
+  return canvas;
+}
+
 function makeSparkSprite(): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = 64;
@@ -212,7 +229,10 @@ export class ConstellationRenderer {
   private readonly context: CanvasRenderingContext2D;
   private readonly config: RendererConfig;
   private readonly glowSprite: HTMLCanvasElement;
+  private readonly travelerGlowSprite: HTMLCanvasElement;
   private readonly sparkSprite: HTMLCanvasElement;
+  private readonly edgeGlowSprites = new Map<string, HTMLCanvasElement>();
+  private readonly fpsInterval: number;
   private readonly transition: TransitionState = {
     starsAlpha: 0,
     currentAlpha: 0,
@@ -288,7 +308,10 @@ export class ConstellationRenderer {
     if (!context) throw new Error('Canvas 2D is not available.');
     this.context = context;
     this.glowSprite = makeGlowSprite();
+    this.travelerGlowSprite = makeTravelerGlowSprite();
     this.sparkSprite = makeSparkSprite();
+    this.fpsInterval =
+      config.fps && config.fps > 0 ? 1000 / config.fps : 0;
     this.resizeCanvas();
     this.resizeObserver = new ResizeObserver(() => this.resizeCanvas());
     this.resizeObserver.observe(this.canvas);
@@ -672,8 +695,12 @@ export class ConstellationRenderer {
     // visibility listener restarts the loop on return.
     if (typeof document !== 'undefined' && document.hidden) return;
     if (!this.paused) this.trackCadence(now);
-    const interval = this.paused ? 1000 / 24 : this.minFrameInterval;
-    if (interval > 0 && this.lastDrawAt > 0 && now - this.lastDrawAt < interval) {
+    const interval = this.paused
+      ? 1000 / 24
+      : Math.max(this.minFrameInterval, this.fpsInterval);
+    // Allow a millisecond of timestamp jitter so a 30 fps cap on a 60 Hz
+    // display draws every second frame instead of occasionally every third.
+    if (interval > 0 && this.lastDrawAt > 0 && now - this.lastDrawAt < interval - 1) {
       this.rafId = requestAnimationFrame(this.tick);
       return;
     }
@@ -756,6 +783,27 @@ export class ConstellationRenderer {
    * gradient into a soft horizontal capsule, so the band has no hard edges in
    * either axis.
    */
+  private edgeGlowSprite(rgb: string): HTMLCanvasElement {
+    let sprite = this.edgeGlowSprites.get(rgb);
+    if (!sprite) {
+      sprite = document.createElement('canvas');
+      sprite.width = 256;
+      sprite.height = 256;
+      const context = sprite.getContext('2d');
+      if (context) {
+        const gradient = context.createRadialGradient(128, 128, 0, 128, 128, 128);
+        gradient.addColorStop(0, `rgba(${rgb},1)`);
+        gradient.addColorStop(0.45, `rgba(${rgb},0.6)`);
+        gradient.addColorStop(0.78, `rgba(${rgb},0.18)`);
+        gradient.addColorStop(1, `rgba(${rgb},0)`);
+        context.fillStyle = gradient;
+        context.fillRect(0, 0, 256, 256);
+      }
+      this.edgeGlowSprites.set(rgb, sprite);
+    }
+    return sprite;
+  }
+
   private drawEdgeGlow(
     x: number,
     y: number,
@@ -767,17 +815,16 @@ export class ConstellationRenderer {
     const peak = clamp(alpha);
     if (peak <= 0.002 || radiusX <= 1 || radiusY <= 0.5) return;
     const context = this.context;
-    context.save();
-    context.translate(x, y);
-    context.scale(1, radiusY / radiusX);
-    const gradient = context.createRadialGradient(0, 0, 0, 0, 0, radiusX);
-    gradient.addColorStop(0, `rgba(${rgb},${peak})`);
-    gradient.addColorStop(0.45, `rgba(${rgb},${clamp(peak * 0.6)})`);
-    gradient.addColorStop(0.78, `rgba(${rgb},${clamp(peak * 0.18)})`);
-    gradient.addColorStop(1, `rgba(${rgb},0)`);
-    context.fillStyle = gradient;
-    context.fillRect(-radiusX, -radiusX, radiusX * 2, radiusX * 2);
-    context.restore();
+    const previous = context.globalAlpha;
+    context.globalAlpha = previous * peak;
+    context.drawImage(
+      this.edgeGlowSprite(rgb),
+      x - radiusX,
+      y - radiusY,
+      radiusX * 2,
+      radiusY * 2,
+    );
+    context.globalAlpha = previous;
   }
 
   private drawEdgeLight(now: number): void {
@@ -1069,12 +1116,16 @@ export class ConstellationRenderer {
 
     const drawGlowAt = (x: number, y: number, scale = 1): void => {
       const glowRadius = (26 + 8 * Math.sin(now * 0.012)) * scale;
-      const glow = context.createRadialGradient(x, y, 0, x, y, glowRadius);
-      glow.addColorStop(0, `rgba(255,255,255,${clamp(0.92 * alpha)})`);
-      glow.addColorStop(0.28, `rgba(${EDGE_CORE},${clamp(0.55 * alpha)})`);
-      glow.addColorStop(1, `rgba(${STAGE_TINT},0)`);
-      context.fillStyle = glow;
-      context.fillRect(x - glowRadius, y - glowRadius, glowRadius * 2, glowRadius * 2);
+      const previous = context.globalAlpha;
+      context.globalAlpha = previous * alpha;
+      context.drawImage(
+        this.travelerGlowSprite,
+        x - glowRadius,
+        y - glowRadius,
+        glowRadius * 2,
+        glowRadius * 2,
+      );
+      context.globalAlpha = previous;
     };
 
     // Resting on the final word: a steady glow until the line changes.
@@ -1434,6 +1485,7 @@ export class ConstellationRenderer {
     this.travel = null;
     this.wordEnergy = [];
     this.energyComposition = null;
+    this.edgeGlowSprites.clear();
     this.context.clearRect(0, 0, this.width, this.height);
   }
 }
