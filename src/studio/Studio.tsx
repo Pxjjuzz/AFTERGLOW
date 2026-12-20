@@ -980,7 +980,8 @@ export function Studio() {
                       Lyrics metadata from LRCLIB. Hindi romanization by
                       Gomanize; other Indic scripts transliterated
                       letter-by-letter. Fonts: system SF where available,
-                      Inter, WindSong and Cormorant Garamond.
+                      bundled SF Pro Display, Inter, WindSong and Cormorant
+                      Garamond.
                     </p>
                   </div>
                 )}

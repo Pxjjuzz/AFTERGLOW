@@ -5,6 +5,14 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.1] - 2026-12-20
+
+### Changed
+
+- Constellation and Constellation V2 lyrics now render in the bundled SF Pro
+  Display faces (Medium, Semibold, Bold and Heavy) instead of falling back to
+  Inter on Windows.
+
 ## [2.7.0] - 2026-12-19
 
 ### Added

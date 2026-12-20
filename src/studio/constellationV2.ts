@@ -66,7 +66,7 @@ function arrange(c:Context,words:string[],seed:number,w:number,h:number,look:Loo
   for(let retry=0;retry<60;retry++,size*=.91){
     const nodes:NodeBox[]=[];
     const active=size*look.v2Emphasis;
-    c.font='700 '+active+'px Inter, sans-serif';
+    c.font='700 '+active+'px "SF Pro Display", Inter, sans-serif';
     for(const word of words){
       const half=Math.max(size,c.measureText(word).width/2+size*.3);
       const reach=areaW*.39-half;
@@ -169,7 +169,7 @@ export function createConstellationV2(look:Look){
       const focus=current?1:hold+(1-hold)*(reduced?0:1-ease((time-starts[first+i+1]!)/165));
       const font=size*(1+(look.v2Emphasis-1)*focus);
       const labelY=y+side*(size*.62+font*.78);
-      c.font=(focus>.15?'700 ':'500 ')+font+'px Inter, sans-serif';
+      c.font=(focus>.15?'700 ':'500 ')+font+'px "SF Pro Display", Inter, sans-serif';
       const width=c.measureText(words[i]!).width+size*.44;
       // Knock out only the line directly underneath each label.
       c.globalAlpha=1;

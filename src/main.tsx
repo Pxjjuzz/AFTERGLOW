@@ -12,6 +12,7 @@ import '@fontsource/inter/latin-500.css';
 import '@fontsource/inter/latin-600.css';
 import '@fontsource/inter/latin-700.css';
 import '@fontsource/inter/latin-800.css';
+import '@/styles/sf-pro.css';
 
 import '@/styles/index.css';
 import { App } from '@/app/App';
@@ -27,6 +28,12 @@ if (!container) {
 }
 
 const mode = new URLSearchParams(window.location.search).get('mode');
+
+// Warm the bundled SF Pro faces so the Constellation canvas paints with the
+// real font on its first frame instead of the fallback.
+void Promise.all(
+  [500, 600, 700, 800].map(weight => document.fonts.load(`${weight} 48px "SF Pro Display"`)),
+).catch(() => undefined);
 
 void initRomanizer().catch(error => {
   console.error('Hindi romanization initialization failed', error);

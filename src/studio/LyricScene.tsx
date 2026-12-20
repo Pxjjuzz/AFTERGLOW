@@ -30,7 +30,7 @@ export function LyricScene({signal,look,paused}:{signal:RefObject<Signal>;look:L
     };
     const resize=()=>{const d=Math.min(devicePixelRatio,2);el.width=Math.max(1,Math.round(el.clientWidth*d));el.height=Math.max(1,Math.round(el.clientHeight*d));ctx.setTransform(d,0,0,d,0,0);};
     const observer=new ResizeObserver(resize);observer.observe(el);resize();
-    void Promise.all(['600','700','italic 300'].map(weight=>document.fonts.load(weight+' 48px "Cormorant Garamond"'))).then(()=>document.fonts.load('700 48px "Inter"')).finally(()=>{if(!disposed)id=requestAnimationFrame(paint);});
+    void Promise.all(['500','700','800'].map(weight=>document.fonts.load(weight+' 48px "SF Pro Display"'))).then(()=>Promise.all(['600','700','italic 300'].map(weight=>document.fonts.load(weight+' 48px "Cormorant Garamond"')))).then(()=>document.fonts.load('700 48px "Inter"')).finally(()=>{if(!disposed)id=requestAnimationFrame(paint);});
     return ()=>{disposed=true;observer.disconnect();cancelAnimationFrame(id);};
   },[signal,look,paused]);
   return <><canvas className="studio-canvas" ref={canvas} data-testid={look.lyricStyle+'-lyrics'}/><span ref={label} className="sr-only" data-testid="active-lyric" aria-live="polite"/></>;
