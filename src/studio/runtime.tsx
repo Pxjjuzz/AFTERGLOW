@@ -28,8 +28,42 @@ export function useDesktop() {
   }, []);
   return state;
 }
+
+/** Fields the manual studio actually renders. Playback position, audio
+ * meters and capture state reach the canvas through `signal` and
+ * `useLoopbackCapture`; they should not force a whole Studio re-render every
+ * second while nothing visible changed. */
+function studioStatusView(status: AutoStatus): string {
+  const track = status.currentTrack;
+  return JSON.stringify([
+    status.enabled,
+    status.monitoring,
+    status.overlayVisible,
+    status.lyricsStatus,
+    status.lyricsMessage,
+    status.plainLyrics,
+    status.currentLyrics,
+    status.version,
+    status.mediaAvailable,
+    status.mediaError,
+    status.lastError,
+    status.settings,
+    status.sessions.map((session) => [session.id, session.app]),
+    track && [
+      track.key,
+      track.title,
+      track.artist,
+      track.album,
+      track.duration,
+      track.sourceApp,
+      track.playing,
+    ],
+  ]);
+}
+
 export function useSignal(active: boolean, visible: boolean) {
   const [status, set] = useState<AutoStatus | null>(null);
+  const statusView = useRef<string | null>(null);
   const signal = useRef<Signal>({ ...idle });
   // System loopback is expensive: Chromium keeps its capture utility
   // processes alive once started. Only listen while an output is running or
@@ -43,7 +77,11 @@ export function useSignal(active: boolean, visible: boolean) {
   const capture = useLoopbackCapture(captureEnabled);
   useEffect(() => {
     const receive = (s: AutoStatus) => {
-      set(s);
+      const view = studioStatusView(s);
+      if (view !== statusView.current) {
+        statusView.current = view;
+        set(s);
+      }
       signal.current = {
         ...signal.current,
         lrc: s.currentLyrics?.lrc ?? "",
