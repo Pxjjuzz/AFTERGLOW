@@ -5,6 +5,14 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.3] - 2026-12-21
+
+### Changed
+
+- Idle status updates are no longer rebroadcast when nothing changed, and the Studio window only re-renders when visible track, lyrics, settings or session fields change instead of every second during playback.
+- Daisies renders its flowers and leaves from reusable sprites and refreshes the paper garden at ~10 fps, cutting background CPU while lyric cards keep animating.
+- Lines edge lighting reuses one cached glow sprite instead of rebuilding radial gradients on every frame.
+
 ## [2.7.2] - 2026-12-20
 
 ### Changed

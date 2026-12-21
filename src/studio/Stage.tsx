@@ -99,6 +99,24 @@ export function Stage(props: {look:Look;signal:RefObject<Signal>;still?:boolean;
   return <SceneStage {...props} signal={signal}/>;
 }
 
+let edgeGlow: HTMLCanvasElement | null = null;
+function edgeGlowSprite(): HTMLCanvasElement | null {
+  if (edgeGlow) return edgeGlow;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const c = canvas.getContext('2d');
+  if (!c) return null;
+  const g = c.createRadialGradient(128, 128, 0, 128, 128, 128);
+  g.addColorStop(0, 'rgba(232,98,44,1)');
+  g.addColorStop(0.5, 'rgba(232,98,44,0.45)');
+  g.addColorStop(1, 'rgba(232,98,44,0)');
+  c.fillStyle = g;
+  c.fillRect(0, 0, 256, 256);
+  edgeGlow = canvas;
+  return edgeGlow;
+}
+
 function SceneStage({
   look,
   signal,
@@ -170,17 +188,13 @@ function SceneStage({
         const bands = [s.audio.treble, s.audio.mid, s.audio.bass];
         const glow = (cx:number, cy:number, rx:number, ry:number, alpha:number) => {
           if (alpha<=0.004 || rx<=1 || ry<=0.5) return;
+          const sprite = edgeGlowSprite();
+          if (!sprite) return;
           ctx.save();
           ctx.translate(cx,cy);
           ctx.scale(1, ry/rx);
-          const g = ctx.createRadialGradient(0,0,0,0,0,rx);
-          g.addColorStop(0, `rgba(232,98,44,${alpha})`);
-          g.addColorStop(0.5, `rgba(232,98,44,${alpha*0.45})`);
-          g.addColorStop(1, 'rgba(232,98,44,0)');
-          ctx.fillStyle = g;
-          ctx.beginPath();
-          ctx.arc(0,0,rx,0,Math.PI*2);
-          ctx.fill();
+          ctx.globalAlpha = alpha;
+          ctx.drawImage(sprite, -rx, -rx, rx * 2, rx * 2);
           ctx.restore();
         };
         const strength = Math.min(1.4, Math.max(0.35, look.intensity));
