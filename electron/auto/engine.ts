@@ -124,6 +124,7 @@ export class AutoEngine {
 
   private tickTimer: ReturnType<typeof setInterval> | null = null;
   private lastStatusAt = 0;
+  private lastStatusJson = '';
   private lastPlaybackAt = 0;
 
   constructor(options: AutoEngineOptions) {
@@ -715,6 +716,13 @@ export class AutoEngine {
 
   private emitStatus(): void {
     this.lastStatusAt = this.now();
-    this.hooks.onStatus(this.getStatus());
+    const status = this.getStatus();
+    // The periodic tick calls this even when an idle engine has nothing new
+    // to say. Skip identical snapshots so the UI and tray are not rebuilt and
+    // IPC is not flooded once a second.
+    const encoded = JSON.stringify(status);
+    if (encoded === this.lastStatusJson) return;
+    this.lastStatusJson = encoded;
+    this.hooks.onStatus(status);
   }
 }
