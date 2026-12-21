@@ -24,35 +24,115 @@ export function gardenPlan(text:string, songSeed:number) {
 
 type GardenPlan = ReturnType<typeof gardenPlan>;
 
-function leaf(c:CanvasRenderingContext2D,x:number,y:number,size:number,angle:number,color:string) {
-  c.save(); c.translate(x,y); c.rotate(angle);
-  c.beginPath(); c.moveTo(0,0);
-  c.quadraticCurveTo(size*.1,-size*.64,size,-size*.08);
-  c.quadraticCurveTo(size*.55,size*.44,0,0);
-  c.fillStyle=color; c.fill();
-  c.strokeStyle='#f6f0d536'; c.lineWidth=Math.max(.5,size*.025);
-  c.beginPath(); c.moveTo(0,0); c.lineTo(size*.77,-size*.07); c.stroke(); c.restore();
+type LeafSprite = { canvas: HTMLCanvasElement; left: number; top: number; size: number };
+type DaisySprite = { canvas: HTMLCanvasElement; center: number; radius: number };
+const leafSprites = new Map<string, LeafSprite>();
+const daisySprites = new Map<string, DaisySprite>();
+
+function spriteResolution(needed: number): number {
+  let size = 8;
+  while (size < needed && size < 256) size *= 2;
+  return size;
 }
 
-function daisy(c:CanvasRenderingContext2D,x:number,y:number,r:number,rotation:number,bloom:number,center:string) {
-  if(bloom<=0)return;
-  c.save(); c.translate(x,y); c.rotate(rotation); c.scale(bloom,bloom);
+function rememberSprite<T>(cache: Map<string, T>, key: string, sprite: T): T {
+  cache.set(key, sprite);
+  while (cache.size > 32) {
+    const oldest = cache.keys().next().value;
+    if (oldest === undefined) break;
+    cache.delete(oldest);
+  }
+  return sprite;
+}
+
+function leafSprite(color: string, size: number): LeafSprite | null {
+  const key = `${color}|${size}`;
+  const cached = leafSprites.get(key);
+  if (cached) return cached;
+  const pad = size * 0.12 + 2;
+  const left = -pad, top = -size * 0.72 - pad;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(size + pad * 2);
+  canvas.height = Math.ceil(size * 1.2 + pad * 2);
+  const c = canvas.getContext('2d');
+  if (!c) return null;
+  c.translate(-left, -top);
+  c.beginPath(); c.moveTo(0, 0);
+  c.quadraticCurveTo(size * .1, -size * .64, size, -size * .08);
+  c.quadraticCurveTo(size * .55, size * .44, 0, 0);
+  c.fillStyle = color; c.fill();
+  c.strokeStyle = '#f6f0d536'; c.lineWidth = Math.max(.5, size * .025);
+  c.beginPath(); c.moveTo(0, 0); c.lineTo(size * .77, -size * .07); c.stroke();
+  return rememberSprite(leafSprites, key, { canvas, left, top, size });
+}
+
+function leaf(c: CanvasRenderingContext2D, x: number, y: number, size: number, angle: number, color: string) {
+  const resolution = spriteResolution(size * (Math.abs(c.getTransform().a) || 1));
+  const sprite = leafSprite(color, resolution);
+  if (!sprite) return;
+  const ratio = size / sprite.size;
+  c.save(); c.translate(x, y); c.rotate(angle);
+  c.drawImage(
+    sprite.canvas,
+    sprite.left * ratio,
+    sprite.top * ratio,
+    sprite.canvas.width * ratio,
+    sprite.canvas.height * ratio,
+  );
+  c.restore();
+}
+
+function daisySprite(center: string, radius: number): DaisySprite | null {
+  const key = `${center}|${radius}`;
+  const cached = daisySprites.get(key);
+  if (cached) return cached;
+  const pad = Math.ceil(radius * 0.3);
+  const side = Math.ceil((radius + pad) * 2);
+  const canvas = document.createElement('canvas');
+  canvas.width = side; canvas.height = side;
+  const c = canvas.getContext('2d');
+  if (!c) return null;
+  c.translate(side / 2, side / 2);
+  const r = radius;
   // Offset silhouettes give the cut paper a shallow, directional shadow.
-  for(let layer=0;layer<2;layer++) {
-    c.save(); if(!layer)c.translate(r*.09,r*.13);
-    for(let i=0;i<11;i++) {
-      c.save(); c.rotate(i*tau/11);
-      c.beginPath(); c.moveTo(-r*.13,-r*.1); c.lineTo(-r*.24,-r*.62);
-      c.quadraticCurveTo(-r*.21,-r*1.02,r*.01,-r);
-      c.lineTo(r*.16,-r*.91); c.quadraticCurveTo(r*.28,-r*.6,r*.12,-r*.1);
-      c.closePath(); c.fillStyle=layer?(i%3===0?'#e9e5d5':'#fff9e8'):'#182d2425'; c.fill();
+  for (let layer = 0; layer < 2; layer++) {
+    c.save(); if (!layer) c.translate(r * .09, r * .13);
+    for (let i = 0; i < 11; i++) {
+      c.save(); c.rotate(i * tau / 11);
+      c.beginPath(); c.moveTo(-r * .13, -r * .1); c.lineTo(-r * .24, -r * .62);
+      c.quadraticCurveTo(-r * .21, -r * 1.02, r * .01, -r);
+      c.lineTo(r * .16, -r * .91); c.quadraticCurveTo(r * .28, -r * .6, r * .12, -r * .1);
+      c.closePath(); c.fillStyle = layer ? (i % 3 === 0 ? '#e9e5d5' : '#fff9e8') : '#182d2425'; c.fill();
       c.restore();
     }
     c.restore();
   }
-  c.fillStyle=center; c.beginPath(); c.arc(0,0,r*.28,0,tau); c.fill();
-  c.fillStyle='#76592f55';
-  for(let i=0;i<9;i++){const a=i*2.4, rr=Math.sqrt(i/9)*r*.21;c.beginPath();c.arc(Math.cos(a)*rr,Math.sin(a)*rr,r*.025,0,tau);c.fill();}
+  c.fillStyle = center; c.beginPath(); c.arc(0, 0, r * .28, 0, tau); c.fill();
+  c.fillStyle = '#76592f55';
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4, rr = Math.sqrt(i / 9) * r * .21;
+    c.beginPath(); c.arc(Math.cos(a) * rr, Math.sin(a) * rr, r * .025, 0, tau); c.fill();
+  }
+  return rememberSprite(daisySprites, key, { canvas, center: side / 2, radius });
+}
+
+function daisy(c: CanvasRenderingContext2D, x: number, y: number, r: number, rotation: number, bloom: number, center: string) {
+  if (bloom <= 0) return;
+  // Petals, shadows, seed dots and paper grain are static shapes; render them
+  // once per resolution/colour into a sprite instead of rebuilding dozens of
+  // paths for every flower on each garden refresh.
+  const resolution = spriteResolution(r * (Math.abs(c.getTransform().a) || 1));
+  const sprite = daisySprite(center, resolution);
+  if (!sprite) return;
+  const ratio = r / sprite.radius;
+  c.save(); c.translate(x, y); c.rotate(rotation); c.scale(bloom, bloom);
+  c.drawImage(
+    sprite.canvas,
+    -sprite.center * ratio,
+    -sprite.center * ratio,
+    sprite.canvas.width * ratio,
+    sprite.canvas.height * ratio,
+  );
   c.restore();
 }
 
@@ -236,7 +316,7 @@ const gardenCaches = new WeakMap<CanvasRenderingContext2D, Map<string, GardenSlo
 /**
  * The paper garden (dozens of flowers, leaves and grain) changes slowly while
  * the lyric cards animate faster. Render it into at most two offscreen frames
- * per canvas and refresh those at ~12 fps; paused frames reuse the last one.
+ * per canvas and refresh those at ~10 fps; paused frames reuse the last one.
  */
 function cachedGarden(
   target: CanvasRenderingContext2D,
@@ -272,7 +352,7 @@ function cachedGarden(
     if (oldest === undefined) break;
     cache.delete(oldest);
   }
-  if (!(Math.abs(time - slot.time) < 80)) {
+  if (!(Math.abs(time - slot.time) < 100)) {
     const frame = slot.context;
     frame.save();
     frame.setTransform(1, 0, 0, 1, 0, 0);
