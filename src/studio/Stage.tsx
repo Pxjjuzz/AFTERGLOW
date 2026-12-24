@@ -95,7 +95,7 @@ export function Stage(props: {look:Look;signal:RefObject<Signal>;still?:boolean;
   }
   if (props.look.lyricStyle==='starsV2' && !props.still) return <div className="scene-surface" role="img" aria-label="Constellation V2"><LyricScene signal={signal} look={props.look} paused={paused}/></div>;
   if (props.look.lyricStyle==='vision' && !props.still) return <div className="scene-surface" role="img" aria-label="Vision handwritten lyric animation"><VisionScene signal={signal} look={props.look} paused={paused}/></div>;
-  if ((props.look.lyricStyle==='editorial'||props.look.lyricStyle==='daisies') && !props.still) return <div className="scene-surface" role="img" aria-label={props.look.lyricStyle==='daisies'?'Daisy paper-cut lyric animation':'Editorial lyric animation'}><LyricScene signal={signal} look={props.look} paused={paused}/></div>;
+  if ((props.look.lyricStyle==='editorial'||props.look.lyricStyle==='daisies'||props.look.lyricStyle==='orb') && !props.still) return <div className="scene-surface" role="img" aria-label={props.look.lyricStyle==='daisies'?'Daisy paper-cut lyric animation':props.look.lyricStyle==='orb'?'Orb violet sphere lyric animation':'Editorial lyric animation'}><LyricScene signal={signal} look={props.look} paused={paused}/></div>;
   return <SceneStage {...props} signal={signal}/>;
 }
 

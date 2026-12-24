@@ -53,6 +53,12 @@ const lyricTypes: Array<{
     description:
       "Luminous handwriting over moving flower blooms and soft prism light.",
   },
+  {
+    value: "orb",
+    name: "Orb - violet sphere",
+    description:
+      "Bold words wrap around a glowing violet wireframe sphere, arriving with the beat of each phrase.",
+  },
 ];
 
 function Range({
@@ -141,8 +147,8 @@ export function Studio() {
   const [look, setLook] = useState(loadLook),
     [candidate, select] = useState<Look>(look);
   const v2=look.lyricStyle==='starsV2';
-  const lyricScene=v2||look.lyricStyle==='editorial'||look.lyricStyle==='daisies'||look.lyricStyle==='vision';
-  const lyricSceneName=v2?'Constellation V2':look.lyricStyle==='daisies'?'Daisy paper-cut':look.lyricStyle==='vision'?'Vision':'Editorial';
+  const lyricScene=v2||look.lyricStyle==='editorial'||look.lyricStyle==='daisies'||look.lyricStyle==='vision'||look.lyricStyle==='orb';
+  const lyricSceneName=v2?'Constellation V2':look.lyricStyle==='daisies'?'Daisy paper-cut':look.lyricStyle==='vision'?'Vision':look.lyricStyle==='orb'?'Orb':'Editorial';
   const currentLyricType =
     lyricTypes.find((type) => type.value === look.lyricStyle) ?? lyricTypes[0]!;
   const [inspector, inspect] = useState(false),
@@ -221,7 +227,7 @@ export function Studio() {
     update({
       lyricStyle,
       lyrics: true,
-      ...(["editorial", "daisies", "vision", "starsV2"].includes(lyricStyle) ? { fps: 60 } : {}),
+      ...(["editorial", "daisies", "vision", "orb", "starsV2"].includes(lyricStyle) ? { fps: 60 } : {}),
     });
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -355,8 +361,8 @@ export function Studio() {
       )}
       {look.lyrics && (
         <>
-          {showStyle && <Row name="Lyrics style"><select aria-label="Lyrics style" value={look.lyricStyle} onChange={e=>setLyricStyle(e.target.value as Look['lyricStyle'])}><option value="stars">Constellation words</option><option value="starsV2">Constellation V2</option><option value="lines">Lines</option><option value="editorial">Editorial — burgundy & mauve</option><option value="daisies">Daisies — paper-cut garden</option><option value="vision">Vision — handwritten blooms</option></select></Row>}
-          {lyricScene?<p className="style-note">{look.lyricStyle==='daisies'?'Layered daisies, greenery and paper-cut words. Lyric cues shape the garden palette and layout.':'A complete typographic scene with its own background.'} Layouts repeat consistently for a song. Word pacing is estimated unless your lyrics include word timestamps.</p>:<>
+          {showStyle && <Row name="Lyrics style"><select aria-label="Lyrics style" value={look.lyricStyle} onChange={e=>setLyricStyle(e.target.value as Look['lyricStyle'])}><option value="stars">Constellation words</option><option value="starsV2">Constellation V2</option><option value="lines">Lines</option><option value="editorial">Editorial — burgundy & mauve</option><option value="daisies">Daisies — paper-cut garden</option><option value="vision">Vision — handwritten blooms</option><option value="orb">Orb - violet sphere</option></select></Row>}
+          {lyricScene?<p className="style-note">{look.lyricStyle==='daisies'?'Layered daisies, greenery and paper-cut words. Lyric cues shape the garden palette and layout.':look.lyricStyle==='orb'?'Bold words bend around a luminous violet sphere, each one arriving with a sweep of motion blur.':'A complete typographic scene with its own background.'} Layouts repeat consistently for a song. Word pacing is estimated unless your lyrics include word timestamps.</p>:<>
           <Row name="Typeface">
             <select
               value={look.font}
@@ -603,7 +609,7 @@ export function Studio() {
             <div className="scene-caption">
               <small>Current scene</small>
               <h2>{lyricScene?lyricSceneName:look.scene}</h2>
-              <p>{v2?currentLyricType.description:look.lyricStyle==='daisies'?'A living paper garden, choreographed to each phrase.':look.lyricStyle==='vision'?'Handwritten words over blooming flowers and soft prism light.':look.lyricStyle==='editorial'?'Burgundy, mauve and phrase-led kinetic typography.':scenes[look.scene]}</p>
+              <p>{v2?currentLyricType.description:look.lyricStyle==='daisies'?'A living paper garden, choreographed to each phrase.':look.lyricStyle==='vision'?'Handwritten words over blooming flowers and soft prism light.':look.lyricStyle==='orb'?'Bold words orbit a luminous violet sphere with sweeping motion blur.':look.lyricStyle==='editorial'?'Burgundy, mauve and phrase-led kinetic typography.':scenes[look.scene]}</p>
             </div>
             <button
               aria-expanded={inspector}

@@ -3,6 +3,7 @@ import { parseLrc } from '@/features/lyrics/lrcParser';
 import { drawEditorial,lyricSeed } from './editorial';
 import { createConstellationV2 } from './constellationV2';
 import { drawDaisies } from './daisies';
+import { createOrbScene } from './orb';
 import type { Signal } from './Stage';
 import type { Look } from './scenes';
 
@@ -15,7 +16,8 @@ export function LyricScene({signal,look,paused}:{signal:RefObject<Signal>;look:L
     if(!el||!ctx)return;
     let source='',lines:import('@/features/lyrics/lrcParser').LyricLine[]=[],seed=0,id=0,last=0,disposed=false;
     const reduced=look.reduced||matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const draw=look.lyricStyle==='starsV2'?createConstellationV2(look):look.lyricStyle==='daisies'?drawDaisies:drawEditorial;
+    const orb=look.lyricStyle==='orb'?createOrbScene():null;
+    const draw=orb?orb.draw:look.lyricStyle==='starsV2'?createConstellationV2(look):look.lyricStyle==='daisies'?drawDaisies:drawEditorial;
     const paint=(now:number)=>{
       id=0;
       if(document.hidden){if(!paused)id=requestAnimationFrame(paint);return;}
@@ -36,7 +38,7 @@ export function LyricScene({signal,look,paused}:{signal:RefObject<Signal>;look:L
     // repaint, while the preview is paused and no animation is being drawn.
     let watch=0;
     if(paused)watch=window.setInterval(()=>{if(!disposed&&!document.hidden&&signal.current.lrc!==source)paint(performance.now());},250);
-    void Promise.all(['500','700','800'].map(weight=>document.fonts.load(weight+' 48px "SF Pro Display"'))).then(()=>Promise.all(['600','700','italic 300'].map(weight=>document.fonts.load(weight+' 48px "Cormorant Garamond"')))).then(()=>document.fonts.load('700 48px "Inter"')).finally(()=>{if(!disposed)id=requestAnimationFrame(paint);});
+    void Promise.all(['500','600','700','800'].map(weight=>document.fonts.load(weight+' 48px "SF Pro Display"'))).then(()=>Promise.all(['600','700','italic 300'].map(weight=>document.fonts.load(weight+' 48px "Cormorant Garamond"')))).then(()=>document.fonts.load('700 48px "Inter"')).finally(()=>{if(!disposed)id=requestAnimationFrame(paint);});
     return ()=>{disposed=true;observer.disconnect();cancelAnimationFrame(id);window.clearInterval(watch);};
   },[signal,look,paused]);
   return <><canvas className="studio-canvas" ref={canvas} data-testid={look.lyricStyle+'-lyrics'}/><span ref={label} className="sr-only" data-testid="active-lyric" aria-live="polite"/></>;

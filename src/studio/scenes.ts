@@ -17,7 +17,7 @@ export interface Look {
   sensitivity: number;
   hue: number;
   lyrics: boolean;
-  lyricStyle: 'stars'|'lines'|'editorial'|'daisies'|'vision'|'starsV2';
+  lyricStyle: 'stars'|'lines'|'editorial'|'daisies'|'vision'|'starsV2'|'orb';
   v2Gold: string;
   v2Intensity: number;
   v2Speed: number;
@@ -108,7 +108,7 @@ export function readLook(raw: unknown): Look {
   if (typeof o.romanize === "boolean") out.romanize = o.romanize;
   if (typeof o.edgeLighting === "boolean") out.edgeLighting = o.edgeLighting;
   if (typeof o.v2Gold==='string' && /^#[a-f0-9]{6}$/i.test(o.v2Gold)) out.v2Gold=o.v2Gold;
-  if (o.lyricStyle==='starsV2'||o.lyricStyle==='lines'||o.lyricStyle==='editorial'||o.lyricStyle==='daisies'||o.lyricStyle==='vision')out.lyricStyle=o.lyricStyle;
+  if (o.lyricStyle==='starsV2'||o.lyricStyle==='lines'||o.lyricStyle==='editorial'||o.lyricStyle==='daisies'||o.lyricStyle==='vision'||o.lyricStyle==='orb')out.lyricStyle=o.lyricStyle;
   if (typeof o.background === "boolean") out.background = o.background;
   if (typeof o.reduced === "boolean") out.reduced = o.reduced;
   return out;
