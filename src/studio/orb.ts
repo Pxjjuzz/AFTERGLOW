@@ -125,84 +125,40 @@ export interface OrbLinePlan {
 /** Width of `text` at a 100px font size in the chosen weight. */
 export type OrbMeasure = (text: string, weight: number) => number;
 
-// Poster slots in normalized frame coordinates. Supporting words gather in a
-// loose crown in the upper half around the hero (top band, upper shoulders,
-// side slots that let a few words bleed off the edges); the lower half of the
-// frame stays quiet, as in the reference posters.
-const TOP_SLOTS: ReadonlyArray<readonly [number, number]> = [
-  [0.14, 0.09],
-  [0.28, 0.075],
-  [0.42, 0.095],
-  [0.56, 0.075],
-  [0.7, 0.09],
-  [0.84, 0.11],
-  [0.2, 0.17],
-  [0.34, 0.155],
-  [0.48, 0.175],
-  [0.62, 0.16],
-  [0.76, 0.175],
-];
-const FLANK_SLOTS: ReadonlyArray<readonly [number, number]> = [
-  [0.08, 0.25],
-  [0.18, 0.27],
-  [0.29, 0.3],
-  [0.71, 0.29],
-  [0.82, 0.26],
-  [0.92, 0.24],
+// Poster slots in normalized frame coordinates, ordered as one continuous
+// snake across the crown: top row left to right, second row right to left,
+// then shoulders, flanks and bottom fallback. Words are placed strictly in
+// lyric order along this path, so the camera walks from word to word with
+// short, even moves instead of jumping around the frame.
+const POSTER_SLOTS: ReadonlyArray<readonly [number, number]> = [
+  // Top row, left to right.
+  [0.12, 0.1],
+  [0.28, 0.08],
+  [0.44, 0.1],
+  [0.6, 0.08],
+  [0.76, 0.1],
+  [0.88, 0.12],
+  // Second row, right to left.
+  [0.84, 0.19],
+  [0.68, 0.17],
+  [0.52, 0.195],
+  [0.36, 0.175],
+  [0.2, 0.195],
+  [0.1, 0.22],
+  // Shoulders, left to right.
+  [0.16, 0.29],
+  [0.33, 0.28],
+  [0.67, 0.28],
+  [0.84, 0.29],
+  // Outer flanks.
   [0.07, 0.36],
-  [0.16, 0.39],
-  [0.84, 0.38],
-  [0.94, 0.35],
-];
-const EDGE_SLOTS: ReadonlyArray<readonly [number, number]> = [
-  [0.04, 0.14],
-  [0.96, 0.16],
-  [0.03, 0.31],
-  [0.97, 0.32],
-  [0.05, 0.42],
-  [0.95, 0.42],
-];
-const BOTTOM_SLOTS: ReadonlyArray<readonly [number, number]> = [
+  [0.93, 0.36],
+  // Bottom fallback for very long lines.
   [0.18, 0.82],
   [0.82, 0.82],
   [0.32, 0.93],
   [0.68, 0.93],
-  [0.1, 0.93],
-  [0.9, 0.93],
 ];
-// Larger co-stars anchor the left side beside the hero's shoulder (their tops
-// often bleed past the left edge); the second word can sit either shoulder.
-const COSTAR_SLOTS: ReadonlyArray<readonly [number, number]> = [
-  [0.2, 0.14],
-  [0.14, 0.23],
-  [0.11, 0.32],
-  [0.18, 0.39],
-  [0.27, 0.29],
-  [0.07, 0.3],
-  [0.25, 0.35],
-  [0.31, 0.17],
-  [0.04, 0.34],
-  [0.36, 0.3],
-];
-const SECOND_SLOTS: ReadonlyArray<readonly [number, number]> = [
-  [0.2, 0.2],
-  [0.34, 0.14],
-  [0.66, 0.14],
-  [0.8, 0.2],
-  [0.24, 0.31],
-  [0.78, 0.31],
-];
-
-function shuffled<T>(items: readonly T[], rng: () => number): T[] {
-  const out = items.slice();
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    const a = out[i]!;
-    out[i] = out[j]!;
-    out[j] = a;
-  }
-  return out;
-}
 
 interface Box {
   x: number;
@@ -478,157 +434,59 @@ export function planOrbLine(
     placed.push(rotatedBox(hero.x, hero.y, hero.width, hero.height, hero.rotation));
   }
 
-  const others = entries
-    .filter((entry) => entry.role !== 'hero')
-    .sort((a, b) => {
-      const rank = (role: OrbRole) => (role === 'costar' ? 4 : role === 'second' ? 3 : 1);
-      const roleDelta = rank(b.role) - rank(a.role);
-      if (roleDelta !== 0) return roleDelta;
-      const duplicate = (entry: OrbWordPlan) =>
-        inputWords.some(
-          (other, j) =>
-            j < entry.index &&
-            cleanWord(other).toLowerCase() === cleanWord(entry.text).toLowerCase(),
-        );
-      if (a.role === 'support' && b.role === 'support') {
-        // Keep short, load-bearing words (the pronoun I, non-repeated
-        // connectors, then two-letter content words) on the poster and park
-        // the longest supporting words first.
-        const key = (entry: OrbWordPlan): [number, number] => {
-          const clean = cleanWord(entry.text);
-          const kind = isPronounI(entry.text)
-            ? 0
-            : isConnector(entry.text)
-              ? duplicate(entry)
-                ? 3
-                : 1
-              : clean.length <= 2
-                ? 2
-                : 4;
-          return [kind, clean.length];
-        };
-        const ka = key(a);
-        const kb = key(b);
-        return ka[0] - kb[0] || ka[1] - kb[1] || a.index - b.index;
-      }
-      return b.fontSize - a.fontSize || a.index - b.index;
-    });
+  // Keep lyric order: the first word takes the first slot on the path, the
+  // next word the next free slot, and so on up to the hero.
+  const others = entries.filter((entry) => entry.role !== 'hero');
 
   const heroBox = placed[0] ?? null;
-  // Only one supporting word at a time bleeds past a side edge; the rest stay
-  // on the poster face.
-  let edgePlaced = false;
+  const gap = unit * 0.006;
+  // Index of the last slot used, so words keep moving forward along the path
+  // (and so across the frame) in the order they are sung.
+  let cursor = -1;
   const placeWord = (entry: OrbWordPlan, relax = 0): boolean => {
-    const isLead = entry.role === 'costar' || entry.role === 'second';
-    const canBleed = isLead || entry.fontSize >= unit * 0.15;
-    const pool =
-      entry.role === 'costar'
-        ? [
-            ...shuffled(COSTAR_SLOTS, rng),
-            ...shuffled(TOP_SLOTS, rng),
-            ...shuffled(FLANK_SLOTS, rng),
-          ]
-        : entry.role === 'second'
-          ? [
-              ...shuffled(SECOND_SLOTS, rng),
-              ...shuffled(TOP_SLOTS, rng),
-              ...shuffled(FLANK_SLOTS, rng),
-            ]
-          : [
-              ...shuffled(TOP_SLOTS, rng),
-              ...(canBleed && !edgePlaced ? shuffled(EDGE_SLOTS, rng) : []),
-              ...shuffled(FLANK_SLOTS, rng),
-              ...shuffled(BOTTOM_SLOTS, rng),
-            ];
-    const gap = unit * 0.006;
-    let best: Box | null = null;
-    let bestX = 0;
-    let bestY = 0;
-    let bestRot = 0;
-    let bestScore = -Infinity;
-    let fallback: Box | null = null;
-    let fallbackX = 0;
-    let fallbackY = 0;
-    let fallbackRot = 0;
-    let fallbackOverlap = Infinity;
-    // All words stay upright so the camera is the only thing that moves
-    // (left/right/up/down); no rolled or tilted type.
-    const rot = 0;
-    for (let slotIndex = 0; slotIndex < pool.length; slotIndex++) {
-      const [sx, sy] = pool[slotIndex]!;
-      const x = sx * w + (rng() - 0.5) * w * 0.03;
-      const y = sy * h + (rng() - 0.5) * h * 0.018;
-      const box = rotatedBox(x, y, entry.width, entry.height, rot);
-      const edge = sx < 0.085 || sx > 0.915 || sy < 0.065 || sy > 0.945;
-      if (edge && edgePlaced) continue;
-      if (!fitsPoster(box, w, h, edge)) continue;
+    let fallback: { x: number; y: number; box: Box; overlap: number; slot: number } | null =
+      null;
+    for (let slotIndex = cursor + 1; slotIndex < POSTER_SLOTS.length; slotIndex++) {
+      const [sx, sy] = POSTER_SLOTS[slotIndex]!;
+      const x = sx * w + (rng() - 0.5) * w * 0.025;
+      const y = sy * h + (rng() - 0.5) * h * 0.016;
+      const box = rotatedBox(x, y, entry.width, entry.height, 0);
+      if (!fitsPoster(box, w, h, false)) continue;
       if (heroBox && overlaps(box, heroBox, gap * 2)) continue;
       const overlap = placed.reduce(
         (sum, other) => sum + (overlaps(box, other, gap) ? 1 : 0),
         0,
       );
-      if (overlap === 0 || (edge && overlap <= 1)) {
-        // Spread words across the crown instead of stacking them in a corner;
-        // bottom slots are a last resort.
-        let clearance = 0.6;
-        for (const other of placed) {
-          const dx = (x - other.x) / w;
-          const dy = ((y - other.y) / h) * 1.35;
-          clearance = Math.min(clearance, Math.hypot(dx, dy));
-        }
-        const score = isLead
-          ? clearance * 0.3 - overlap * 0.25 - slotIndex * 0.04 - (sy > 0.6 ? 0.6 : 0)
-          : clearance - overlap * 0.25 - slotIndex * 0.002 - (sy > 0.6 ? 0.6 : 0);
-        if (score > bestScore) {
-          bestScore = score;
-          best = box;
-          bestX = x;
-          bestY = y;
-          bestRot = rot;
-        }
-        continue;
+      if (overlap === 0) {
+        entry.x = x;
+        entry.y = y;
+        entry.rotation = 0;
+        placed.push(box);
+        cursor = slotIndex;
+        return true;
       }
-      if (overlap < fallbackOverlap) {
-        fallbackOverlap = overlap;
-        fallback = box;
-        fallbackX = x;
-        fallbackY = y;
-        fallbackRot = rot;
+      if (!fallback || overlap < fallback.overlap) {
+        fallback = { x, y, box, overlap, slot: slotIndex };
       }
     }
-    if (best) {
-      entry.x = bestX;
-      entry.y = bestY;
-      entry.rotation = bestRot;
-      placed.push(best);
-      if (best.x - best.hw < 0 || best.x + best.hw > w || best.y - best.hh < 0) {
-        edgePlaced = true;
-      }
-      return true;
-    }
-    if (relax < 1 && entry.fontSize > minFs * 1.12) {
-      entry.fontSize *= 0.84;
-      entry.width *= 0.84;
-      entry.height *= 0.84;
+    if (relax < 2 && entry.fontSize > minFs * 1.05) {
+      entry.fontSize *= 0.86;
+      entry.width *= 0.86;
+      entry.height *= 0.86;
       return placeWord(entry, relax + 1);
     }
     if (fallback) {
-      entry.x = fallbackX;
-      entry.y = fallbackY;
-      entry.rotation = fallbackRot;
-      placed.push(fallback);
-      if (
-        fallback.x - fallback.hw < 0 ||
-        fallback.x + fallback.hw > w ||
-        fallback.y - fallback.hh < 0
-      ) {
-        edgePlaced = true;
-      }
+      entry.x = fallback.x;
+      entry.y = fallback.y;
+      entry.rotation = 0;
+      placed.push(fallback.box);
+      cursor = fallback.slot;
+      return true;
     }
     return false;
   };
   // Posters stay airy but keep the whole line on the globe: every word gets a
-  // slot in the crown, and only very long lines park overflow off frame.
+  // slot along the path, and only very long lines park overflow off frame.
   const POSTER_SUPPORT_LIMIT = 12;
   others.forEach((entry, rank) => {
     if (rank < POSTER_SUPPORT_LIMIT) {
@@ -698,175 +556,13 @@ const GLOBE_CURVE = GLOBE_LIMIT;
 // On-screen cell width at zoom 1, as a fraction of frame width (1080p: 121px).
 const BASE_CELL_FRAC = 0.112;
 
-// Global grid zoom over the piece's timeline, in seconds. The wireframe pumps
-// in for close-ups (large cells under the words) and pulls back for posters.
-const GRID_ZOOM_KEYS: ReadonlyArray<readonly [number, number]> = [
-  [0.0, 2.5],
-  [0.25, 2.5],
-  [0.5, 2.6],
-  [0.75, 2.65],
-  [1.0, 2.9],
-  [1.25, 2.8],
-  [1.5, 2.7],
-  [1.65, 2.0],
-  [1.8, 1.3],
-  [2.2, 1.25],
-  [2.9, 1.3],
-  [3.3, 1.35],
-  [3.6, 0.94],
-  [3.95, 0.94],
-  [4.25, 2.6],
-  [4.55, 1.9],
-  [4.75, 1.55],
-  [4.95, 2.7],
-  [5.1, 2.9],
-  [5.25, 2.2],
-  [5.4, 1.38],
-  [5.75, 1.38],
-  [6.2, 1.55],
-  [6.55, 2.3],
-  [6.7, 2.95],
-  [6.95, 2.5],
-  [7.25, 1.36],
-  [7.6, 1.36],
-  [8.0, 1.9],
-  [8.25, 2.3],
-  [8.5, 2.6],
-  [8.75, 2.95],
-  [9.0, 2.8],
-  [9.25, 2.65],
-  [9.5, 2.45],
-  [10.0, 2.25],
-  [10.25, 2.3],
-  [10.5, 2.95],
-  [10.75, 2.75],
-  [11.0, 2.4],
-  [11.25, 2.3],
-  [11.6, 2.35],
-  [12.5, 2.35],
-];
+// The piece is a still image: the globe sits at one fixed zoom with its flat
+// point low and slightly right of centre, matching the reference posters.
+const STILL_GRID_ZOOM = 1.28;
+const STILL_GRID_PAN_X = 0.52;
+const STILL_GRID_PAN_Y = 0.55;
+const STILL_GRID_INK = 0.6;
 
-// Where the grid's flat point sits on screen (frame fractions) and the grid's
-// roll, keyed over the piece. The barrel bows outward from this point, so its
-// placement reproduces the off-centre domes of the reference frames.
-const GRID_POSE_KEYS: ReadonlyArray<readonly [number, number, number, number]> = [
-  [0.0, 0.54, 0.62, -0.07],
-  [0.25, 0.54, 0.6, -0.07],
-  [0.4, 0.54, 0.59, -0.06],
-  [0.75, 0.54, 0.57, -0.04],
-  [1.0, 0.52, 0.55, -0.02],
-  [1.5, 0.5, 0.52, 0.0],
-  [2.2, 0.55, 0.46, 0.0],
-  [3.0, 0.56, 0.42, 0.0],
-  [3.7, 0.55, 0.41, 0.0],
-  [4.2, 0.5, 0.5, 0.01],
-  [4.75, 0.48, 0.52, 0.0],
-  [5.0, 0.5, 0.52, 0.0],
-  [5.4, 0.63, 0.56, -0.02],
-  [5.75, 0.6, 0.57, 0.0],
-  [6.3, 0.52, 0.55, 0.0],
-  [6.7, 0.5, 0.54, 0.0],
-  [7.3, 0.6, 0.62, 0.01],
-  [7.8, 0.58, 0.58, 0.0],
-  [8.25, 0.54, 0.56, -0.01],
-  [8.8, 0.5, 0.52, 0.0],
-  [9.25, 0.5, 0.56, 0.0],
-  [9.6, 0.5, 0.54, 0.0],
-  [10.25, 0.52, 0.55, 0.0],
-  [10.75, 0.52, 0.55, 0.0],
-  [11.0, 0.52, 0.54, 0.0],
-  [11.3, 0.55, 0.53, 0.0],
-  [12.5, 0.55, 0.53, 0.0],
-];
-
-
-
-// Grid line strength over the piece: the wireframe nearly dissolves during the
-// soft-focus posters and returns dark and crisp around P4 and P6.
-const GRID_INK_KEYS: ReadonlyArray<readonly [number, number]> = [
-  [0.0, 0.95],
-  [0.25, 0.8],
-  [0.5, 0.6],
-  [1.0, 0.6],
-  [1.75, 0.6],
-  [3.0, 0.6],
-  [3.5, 0.5],
-  [3.95, 0.5],
-  [4.25, 0.55],
-  [4.75, 0.5],
-  [5.0, 0.45],
-  [5.4, 0.55],
-  [5.75, 0.5],
-  [6.2, 0.6],
-  [6.7, 0.45],
-  [7.1, 0.95],
-  [7.6, 0.95],
-  [8.25, 0.45],
-  [8.75, 0.5],
-  [9.25, 0.6],
-  [10.25, 0.5],
-  [10.5, 0.55],
-  [11.0, 0.7],
-  [11.25, 0.95],
-  [12.5, 0.95],
-];
-
-function keyedAt(keys: ReadonlyArray<readonly [number, number]>, timeMs: number): number {
-  const t = timeMs / 1000;
-  if (t <= keys[0]![0]) return keys[0]![1];
-  for (let i = 1; i < keys.length; i++) {
-    const prev = keys[i - 1]!;
-    const next = keys[i]!;
-    if (t <= next[0]) {
-      const raw = (t - prev[0]) / Math.max(1e-4, next[0] - prev[0]);
-      const s = raw * raw * (3 - 2 * raw);
-      return prev[1] + (next[1] - prev[1]) * s;
-    }
-  }
-  return keys[keys.length - 1]![1];
-}
-
-function gridPoseAt(timeMs: number): [number, number, number] {
-  const t = timeMs / 1000;
-  const keys = GRID_POSE_KEYS;
-  if (t <= keys[0]![0]) return [keys[0]![1], keys[0]![2], keys[0]![3]];
-  for (let i = 1; i < keys.length; i++) {
-    const prev = keys[i - 1]!;
-    const next = keys[i]!;
-    if (t <= next[0]) {
-      const raw = (t - prev[0]) / Math.max(1e-4, next[0] - prev[0]);
-      const s = raw * raw * (3 - 2 * raw);
-      return [
-        prev[1] + (next[1] - prev[1]) * s,
-        prev[2] + (next[2] - prev[2]) * s,
-        prev[3] + (next[3] - prev[3]) * s,
-      ];
-    }
-  }
-  const last = keys[keys.length - 1]!;
-  return [last[1], last[2], last[3]];
-}
-
-function gridZoomAt(timeMs: number) {
-  const t = timeMs / 1000;
-  const keys = GRID_ZOOM_KEYS;
-  if (t <= keys[0]![0]) return keys[0]![1];
-  for (let i = 1; i < keys.length; i++) {
-    const prev = keys[i - 1]!;
-    const next = keys[i]!;
-    if (t <= next[0]) {
-      const raw = (t - prev[0]) / Math.max(1e-4, next[0] - prev[0]);
-      const s = raw * raw * (3 - 2 * raw);
-      return prev[1] + (next[1] - prev[1]) * s;
-    }
-  }
-  return keys[keys.length - 1]![1];
-}
-
-const easeInOutCubic = (x: number) => {
-  const t = clamp(x, 0, 1);
-  return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
-};
 
 function spherePoint(lon: number, lat: number): [number, number, number] {
   const cl = Math.cos(lat);
@@ -951,16 +647,10 @@ function projectPoint(p: Projector, x: number, y: number, z: number): [number, n
   return [p.cx + x3 * k, p.gy - y3 * k];
 }
 
-function lerpCamera(a: Camera, b: Camera, t: number): Camera {
-  return {
-    yaw: a.yaw + (b.yaw - a.yaw) * t,
-    pitch: a.pitch + (b.pitch - a.pitch) * t,
-    roll: a.roll + (b.roll - a.roll) * t,
-    zoom: Math.exp(Math.log(a.zoom) + (Math.log(b.zoom) - Math.log(a.zoom)) * t),
-    panX: a.panX + (b.panX - a.panX) * t,
-    panY: a.panY + (b.panY - a.panY) * t,
-  };
-}
+const easeInOutCubic = (x: number) => {
+  const t = clamp(x, 0, 1);
+  return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+};
 
 interface OrbWordRuntime {
   plan: OrbWordPlan;
@@ -970,21 +660,13 @@ interface OrbWordRuntime {
   texScale: number;
 }
 
-interface OrbTransition {
-  a: number;
-  b: number;
-  to: Camera;
-}
-
 interface OrbLineRuntime {
   key: string;
   plan: OrbLinePlan;
   words: OrbWordRuntime[];
   arrivals: number[];
   spawns: number[];
-  focusCams: Camera[];
-  posterCam: Camera;
-  transitions: OrbTransition[];
+  camera: Camera;
   order: number[];
   exitStart: number;
   exitDur: number;
@@ -1090,7 +772,6 @@ export function createOrbScene() {
       return probe.measureText(text).width;
     };
     const plan = planOrbLine(frame.line.words, frame.index, w, h, seed, measure);
-    const unit = Math.min(w, h * 1.25);
     const n = plan.words.length;
     const lineStart = frame.line.startMs;
     const nextStart = lines[frame.index + 1]?.startMs ?? null;
@@ -1138,9 +819,14 @@ export function createOrbScene() {
       return arrival - gap * 0.86;
     });
 
-    const pivotX = w / 2;
-    const pivotY = h * 0.53;
-    const posterCam: Camera = {
+    // No close-ups any more, so every word only needs a modest texture scale
+    // (just enough resolution for the poster size).
+    const wordZoom = plan.words.map(() => 1);
+
+    // The whole piece plays on one still frame: no camera moves, no push-ins.
+    // The camera is the poster camera with its seeded pan, and the globe and
+    // lyrics share it, so nothing travels between words or between lines.
+    const camera: Camera = {
       yaw: 0,
       pitch: 0,
       roll: 0,
@@ -1149,133 +835,18 @@ export function createOrbScene() {
       panY: plan.posterPanY,
     };
 
-    // Per-word focus cameras: zoom so the word lands large the way the
-    // reference close-ups do, and pan its centre near the middle of the screen.
-    // Only key words get their own stop; connector/support words ride along in
-    // the poster, so the camera makes a few clean moves instead of hopping on
-    // every syllable.
-    const keyStop = (i: number) => plan.words[i]!.role !== 'support';
-    const focusZooms: number[] = [];
-    const focusCams: Camera[] = plan.words.map((word, i) => {
-      if (!keyStop(i)) {
-        focusZooms[i] = 1;
-        return posterCam;
-      }
-      const clean = cleanWord(word.text);
-      const w100 =
-        Math.max(1, measure(word.display, word.weight)) * WORD_XSCALE;
-      const heightLimit =
-        unit *
-        (clean.length <= 1
-          ? 0.5
-          : clean.length <= 2
-            ? 0.46
-            : clean.length <= 4
-              ? 0.42
-              : clean.length <= 6
-                ? 0.38
-                : 0.36);
-      const widthLimit = ((plan.focusWidth[i] ?? 0.7) * w * 100) / w100;
-      const focusFs = Math.min(widthLimit, heightLimit);
-      const rawZoom = focusFs / Math.max(1, word.fontSize);
-      // Close-ups follow the poster scale for the hero so the pull-back to
-      // the poster is a short breath rather than a second reveal.
-      const zoom =
-        word.role === 'hero'
-          ? clamp(rawZoom, 1, 1.08)
-          : clamp(rawZoom, 1, 5.2);
-      focusZooms[i] = zoom;
-      // The camera drifts gently toward where the word already sits on the
-      // poster (up/down/left/right), then clamps so the enlarged word stays
-      // comfortably in frame. No alternating swings, no rotation.
-      const halfWFrac = Math.min(0.47, (word.width * zoom) / w / 2 + 0.03);
-      const halfHFrac = Math.min(0.42, (word.height * zoom) / h / 2 + 0.025);
-      const wantTx = 0.5 + (word.x / w - 0.5) * 0.3;
-      const wantTy = 0.5 + (word.y / h - 0.5) * 0.3;
-      const tx = w * clamp(wantTx, Math.min(0.5, halfWFrac), Math.max(0.5, 1 - halfWFrac));
-      const ty = h * clamp(wantTy, Math.min(0.5, halfHFrac), Math.max(0.5, 1 - halfHFrac));
-      const dx = (word.x - pivotX) * zoom;
-      const dy = (word.y - pivotY) * zoom;
-      return {
-        yaw: 0,
-        pitch: 0,
-        roll: 0,
-        zoom,
-        panX: tx - (pivotX + dx),
-        panY: ty - (pivotY + dy),
-      };
-    });
-    // Non-stop words reuse the current key camera so nothing target-wise
-    // depends on them (including when a line opens on a connector).
-    const firstStop = focusCams.find((_, i) => keyStop(i)) ?? posterCam;
-    let lastStop = firstStop;
-    for (let i = 0; i < n; i++) {
-      if (keyStop(i)) lastStop = focusCams[i]!;
-      else focusCams[i] = lastStop;
-    }
-
-    const words = buildWordRuntime(plan, state.measureCanvas, focusZooms);
+    const words = buildWordRuntime(plan, state.measureCanvas, wordZoom);
 
     const last = Math.max(0, n - 1);
     const lastArrival = n > 0 ? (arrivals[last] ?? lineStart) : lineStart;
     const naturalEnd = nextStart != null ? nextStart - 80 : lastArrival + 2300;
     const gapAvail = Math.max(40, naturalEnd - lastArrival);
 
-    // Poster hold: swing the camera back to the full composition shortly
-    // after the hero lands, hold it, then fade the line out.
-    let aPoster: number;
-    let posterDur: number;
-    let exitDur: number;
-    let hideAt = naturalEnd;
-    if (nextStart == null) {
-      // Final line: rest on the poster, then clear gently.
-      aPoster = lastArrival + clamp(gapAvail * 0.08, 50, 90);
-      posterDur = clamp(gapAvail * 0.2, 170, 260);
-      hideAt = aPoster + posterDur + clamp(gapAvail * 0.48, 520, 1400);
-      exitDur = clamp(gapAvail * 0.15, 80, 150);
-    } else if (gapAvail < 260) {
-      // Tight line: no room to pull back to the poster; fade straight out.
-      aPoster = naturalEnd + 80;
-      posterDur = 10;
-      exitDur = clamp(gapAvail * 0.7, 50, 120);
-    } else {
-      aPoster = lastArrival + clamp(gapAvail * 0.1, 35, 85);
-      posterDur = clamp(gapAvail * 0.32, 140, 260);
-      exitDur = clamp(gapAvail * 0.2, 80, 170);
-      const latestPoster = hideAt - exitDur - 30;
-      if (aPoster + posterDur > latestPoster) {
-        posterDur = Math.max(60, latestPoster - aPoster);
-      }
-    }
-    const posterEnd = aPoster + posterDur;
-    const exitStart = hideAt - exitDur;
-
-    const transitions: OrbTransition[] = [];
-    if (n > 1) {
-      for (let i = 1; i < n; i++) {
-        if (!keyStop(i)) continue;
-        const arrival = arrivals[i] ?? 0;
-        // Stretch over the time since the previous stop, even when connectors
-        // sit between the two key words, so the move stays slow and smooth.
-        let prevArrival = lineStart;
-        for (let j = i - 1; j >= 0; j--) {
-          if (keyStop(j)) {
-            prevArrival = arrivals[j] ?? lineStart;
-            break;
-          }
-        }
-        const gap = Math.max(160, arrival - prevArrival);
-        // The camera holds on the previous word, then travels toward the next
-        // and settles just before its arrival beat so it lands crisp.
-        const a = arrival - gap * 0.9;
-        transitions.push({
-          a,
-          b: Math.min(arrival - gap * 0.22, aPoster - 12),
-          to: focusCams[i]!,
-        });
-      }
-    }
-    transitions.push({ a: aPoster, b: Math.max(aPoster + 1, posterEnd), to: posterCam });
+    // The line holds its still poster after the last word lands, then fades.
+    const holdUntil = nextStart != null ? naturalEnd : lastArrival + clamp(gapAvail * 0.6, 900, 1800);
+    const exitDur = clamp(gapAvail * 0.2, 80, 170);
+    const hideAt = holdUntil + exitDur;
+    const exitStart = holdUntil;
 
     const order = plan.words
       .map((_, i) => i)
@@ -1297,9 +868,7 @@ export function createOrbScene() {
       words,
       arrivals,
       spawns,
-      focusCams,
-      posterCam,
-      transitions,
+      camera,
       order,
       exitStart,
       exitDur,
@@ -1309,60 +878,17 @@ export function createOrbScene() {
     return runtime;
   }
 
-  function cameraCore(rt: OrbLineRuntime, timeMs: number): Camera {
-    if (rt.words.length === 0) return rt.posterCam;
-    let cam = rt.focusCams[0] ?? rt.posterCam;
-    for (const tr of rt.transitions) {
-      if (timeMs <= tr.a) return cam;
-      if (timeMs < tr.b) {
-        // Plain eased translate/zoom, nothing else.
-        const raw = (timeMs - tr.a) / (tr.b - tr.a);
-        return lerpCamera(cam, tr.to, easeInOutCubic(raw));
-      }
-      cam = tr.to;
-    }
-    return cam;
-  }
-
-  function wordCameraAt(rt: OrbLineRuntime, timeMs: number, reduced: boolean): Camera {
-    if (reduced) return rt.posterCam;
-    return cameraCore(rt, timeMs);
-  }
-
-  function baseGridCamera(timeMs: number, reduced: boolean, w: number, h: number): Camera {
-    const zoom = reduced ? 1.5 : gridZoomAt(timeMs);
-    const [fx, fy] = gridPoseAt(reduced ? 0 : timeMs);
+  // One still frame for the whole piece: the globe never zooms, pans or
+  // drifts, and the lyrics never get a close-up. Only the words fade in, in
+  // lyric order, on a fixed poster.
+  function stillGridCamera(w: number, h: number): Camera {
     return {
       yaw: 0,
       pitch: 0,
       roll: 0,
-      zoom,
-      panX: (fx - 0.5) * w,
-      panY: (fy - 0.53) * h,
-    };
-  }
-
-  function gridCameraAt(
-    rt: OrbLineRuntime,
-    timeMs: number,
-    reduced: boolean,
-    w: number,
-    h: number,
-  ): Camera {
-    const base = baseGridCamera(timeMs, reduced, w, h);
-    if (reduced) return base;
-    // The wireframe is parented to the same camera as the words: pan, roll and
-    // zoom all come straight from the word camera, so text and globe travel as
-    // one plate. The power curve maps word zoom into cell zoom (cells grow
-    // slower than glyphs, as on a sphere behind the text).
-    const cam = wordCameraAt(rt, timeMs, false);
-    return {
-      yaw: 0,
-      pitch: 0,
-      roll: 0,
-      zoom: 2.05 * Math.pow(clamp(cam.zoom, 0.05, 9), 0.3),
-      panX: cam.panX,
-      panY: cam.panY,
+      zoom: STILL_GRID_ZOOM,
+      panX: (STILL_GRID_PAN_X - 0.5) * w,
+      panY: (STILL_GRID_PAN_Y - 0.53) * h,
     };
   }
 
@@ -1562,16 +1088,14 @@ export function createOrbScene() {
 
     const lens = makeLens(w, h);
     const frame = showLyrics && lines.length ? editorialFrame(lines, timeMs, seed) : null;
+    // One still plate: the globe sits at a fixed zoom and position for the
+    // whole piece and never moves between words or lines.
+    const gridCam = stillGridCamera(w, h);
+    const gridCurve = reduced ? GLOBE_LIMIT : GLOBE_CURVE;
+    const gridInk = reduced ? 1 : STILL_GRID_INK;
 
     if (!frame) {
-      drawGrid(
-        ctx,
-        lens,
-        baseGridCamera(timeMs, reduced, w, h),
-        0,
-        reduced ? GLOBE_LIMIT : GLOBE_CURVE,
-        reduced ? 1 : keyedAt(GRID_INK_KEYS, timeMs),
-      );
+      drawGrid(ctx, lens, gridCam, 0, gridCurve, gridInk);
       state.runtime = null;
       return '';
     }
@@ -1581,44 +1105,11 @@ export function createOrbScene() {
     const firstVisible = rt.spawns[0] ?? frame.line.startMs;
 
     if (n === 0 || timeMs < firstVisible || timeMs >= rt.hideAt) {
-      drawGrid(
-        ctx,
-        lens,
-        baseGridCamera(timeMs, reduced, w, h),
-        0,
-        reduced ? GLOBE_LIMIT : GLOBE_CURVE,
-        reduced ? 1 : keyedAt(GRID_INK_KEYS, timeMs),
-      );
+      drawGrid(ctx, lens, gridCam, 0, gridCurve, gridInk);
       return frame.line.text;
     }
 
-    const cam = wordCameraAt(rt, timeMs, reduced);
-    const BLUR_MS = 30;
-    const TRAIL_MS = 42;
-    const prevCam = reduced ? cam : wordCameraAt(rt, timeMs - BLUR_MS, false);
-    const trailCam = reduced ? cam : wordCameraAt(rt, timeMs - TRAIL_MS, false);
-    const gridCam = gridCameraAt(rt, timeMs, reduced, w, h);
-    const camSpeed = (a: Camera, b: Camera) =>
-      Math.hypot(a.panX - b.panX, a.panY - b.panY) +
-      Math.abs(Math.log(Math.max(0.01, a.zoom) / Math.max(0.01, b.zoom))) * 760 +
-      Math.abs(a.roll - b.roll) * 520;
-    let gridBlur = 0;
-    let motionBlur = 0;
-    let trailStrength = 0;
-    if (!reduced) {
-      const prevGrid = gridCameraAt(rt, timeMs - BLUR_MS, false, w, h);
-      gridBlur = clamp((camSpeed(gridCam, prevGrid) - 16) * 0.04, 0, 7);
-      motionBlur = clamp((camSpeed(cam, prevCam) - 20) * 0.028, 0, 6.5);
-      trailStrength = clamp((camSpeed(cam, trailCam) - 24) / 190, 0, 1);
-    }
-    drawGrid(
-      ctx,
-      lens,
-      gridCam,
-      gridBlur,
-      reduced ? GLOBE_LIMIT : GLOBE_CURVE,
-      reduced ? 1 : keyedAt(GRID_INK_KEYS, timeMs),
-    );
+    drawGrid(ctx, lens, gridCam, 0, gridCurve, gridInk);
     if (!showLyrics) return frame.line.text;
 
     const exitRaw = reduced ? 0 : clamp((timeMs - rt.exitStart) / Math.max(1, rt.exitDur), 0, 1);
@@ -1633,61 +1124,23 @@ export function createOrbScene() {
       const spawn = rt.spawns[word.index] ?? 0;
       if (timeMs < spawn) continue;
       const age = timeMs - spawn;
-      // No spin, no pop: words stay upright and fade in place.
-      const rotNow = 0;
+      // Nothing moves: words just fade in where they sit on the poster.
       const alphaIn = reduced ? 1 : clamp(age / 70, 0, 1);
       const alpha = alphaIn * (1 - exitFade);
       if (alpha <= 0.004) continue;
-      const globeL = lens.limit;
-      // Only the word the camera is actually on gets motion smear; poster
-      // words stay clean so a hop never turns the whole frame to mush.
-      const wordPx = (tex.texW * cam.zoom) / tex.texScale;
-      const focal = wordPx > w * 0.26;
-
-      // A couple of faint copies stepped back along the camera path give the
-      // focused word a short directional streak.
-      if (!reduced && focal && trailStrength > 0.05) {
-        const samples = 3;
-        const dt = 5;
-        const ghostBlur = 1.6 + motionBlur * 0.45;
-        for (let k = samples; k >= 1; k--) {
-          const gAge = age - k * dt;
-          if (gAge <= 0) continue;
-          const gcam = wordCameraAt(rt, timeMs - k * dt, false);
-          const f = k / samples;
-          const gAlpha =
-            alpha * trailStrength * clamp(gAge / 60, 0, 1) * (0.07 - 0.035 * f);
-          if (tex.texW * gcam.zoom / tex.texScale < 48) continue;
-          paintWordOnGlobe(
-            ctx,
-            tex,
-            gcam,
-            pivotX,
-            pivotY,
-            word.x,
-            word.y,
-            rotNow,
-            1,
-            gAlpha,
-            ghostBlur,
-            globeL,
-            5,
-          );
-        }
-      }
       paintWordOnGlobe(
         ctx,
         tex,
-        cam,
+        rt.camera,
         pivotX,
         pivotY,
         word.x,
         word.y,
-        rotNow,
+        0,
         1,
         alpha,
-        focal ? motionBlur : 0,
-        globeL,
+        0,
+        lens.limit,
         18,
       );
     }

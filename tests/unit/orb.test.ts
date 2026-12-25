@@ -116,6 +116,17 @@ describe('orb lyric planning', () => {
     }
   });
 
+  it('keeps poster placement in lyric order along one ordered path', () => {
+    const h = 1920;
+    const line = plan(['I', 'Was', 'at', 'There', 'On', 'The', 'ROaD'], 0);
+    const opening = line.words.slice(0, 3);
+    // The line opens in the crown, left to right, not scattered.
+    expect(opening[0]!.y / h).toBeLessThan(0.16);
+    expect(opening[0]!.x).toBeLessThan(opening[1]!.x);
+    expect(opening[1]!.x).toBeLessThan(opening[2]!.x);
+    for (const word of opening) expect(word.rotation).toBe(0);
+  });
+
   it('registers the orb style and exposes the spherical grid tuning', () => {
     expect(readLook({ lyricStyle: 'orb' }).lyricStyle).toBe('orb');
     expect(ORB_GRID_TUNING.globeLimit).toBeGreaterThan(1);

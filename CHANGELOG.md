@@ -5,6 +5,28 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.8] - 2026-12-25
+
+### Changed
+
+- Orb lyric style is now a still frame: the camera is fixed on one poster composition per line and never pans, zooms, hops between words or pulls back at the end of a line.
+- The wireframe globe is frozen at a single zoom, position and ink value for the whole piece instead of being keyed over the timeline.
+- Removed the per-word close-up machinery: focus stops, camera transitions, motion blur and trail ghosting are gone, so words only fade in where they sit.
+- Words still enter in lyric order along one continuous poster path, so the reading order is preserved on the static frame.
+
+### Removed
+
+- `planOrbFocusStops` and its tests, along with the keyed grid zoom, pose and ink tables.
+
+## [2.8.7] - 2026-12-25
+
+### Fixed
+
+- Orb poster words now follow lyric order along one continuous path (top row, then the next row back, then the shoulders), so the first words of a line are no longer skipped or scattered.
+- Camera now stops on every word in the line, including openers and short connectors, instead of only the hero, co-star and second word.
+- Camera moves are capped at roughly a tenth of a frame per word, so close-ups push in where the word already sits rather than racing across the page. Short connectors get a gentler push-in than long content words.
+- Two tests now pin ordered placement and the bounded per-word camera walk.
+
 ## [2.8.6] - 2026-12-25
 
 ### Changed
