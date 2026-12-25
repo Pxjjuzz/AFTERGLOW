@@ -439,68 +439,57 @@ export function planOrbLine(
   const others = entries.filter((entry) => entry.role !== 'hero');
 
   const heroBox = placed[0] ?? null;
-  const gap = unit * 0.006;
-  // Index of the last slot used, so words keep moving forward along the path
-  // (and so across the frame) in the order they are sung.
+  const gap = unit * 0.008;
+  // Margin a word needs around itself so neighbours never touch.
+  const clearance = (box: Box, other: Box) => overlaps(box, other, gap);
+  // Words are laid down in lyric order and never overlap. If the next slot is
+  // taken the search wraps round the path, and when the poster is genuinely
+  // packed the type steps down until the word fits cleanly.
   let cursor = -1;
-  const placeWord = (entry: OrbWordPlan, relax = 0): boolean => {
-    let fallback: { x: number; y: number; box: Box; overlap: number; slot: number } | null =
-      null;
-    for (let slotIndex = cursor + 1; slotIndex < POSTER_SLOTS.length; slotIndex++) {
-      const [sx, sy] = POSTER_SLOTS[slotIndex]!;
-      const x = sx * w + (rng() - 0.5) * w * 0.025;
-      const y = sy * h + (rng() - 0.5) * h * 0.016;
-      const box = rotatedBox(x, y, entry.width, entry.height, 0);
-      if (!fitsPoster(box, w, h, false)) continue;
-      if (heroBox && overlaps(box, heroBox, gap * 2)) continue;
-      const overlap = placed.reduce(
-        (sum, other) => sum + (overlaps(box, other, gap) ? 1 : 0),
-        0,
-      );
-      if (overlap === 0) {
-        entry.x = x;
-        entry.y = y;
-        entry.rotation = 0;
-        placed.push(box);
-        cursor = slotIndex;
-        return true;
-      }
-      if (!fallback || overlap < fallback.overlap) {
-        fallback = { x, y, box, overlap, slot: slotIndex };
-      }
+  const trySlot = (entry: OrbWordPlan, slotIndex: number): Box | null => {
+    const [sx, sy] = POSTER_SLOTS[slotIndex]!;
+    const x = sx * w + (rng() - 0.5) * w * 0.025;
+    const y = sy * h + (rng() - 0.5) * h * 0.016;
+    const box = rotatedBox(x, y, entry.width, entry.height, 0);
+    if (!fitsPoster(box, w, h, false)) return null;
+    if (heroBox && clearance(box, heroBox)) return null;
+    for (const other of placed) {
+      if (clearance(box, other)) return null;
     }
-    if (relax < 2 && entry.fontSize > minFs * 1.05) {
-      entry.fontSize *= 0.86;
-      entry.width *= 0.86;
-      entry.height *= 0.86;
-      return placeWord(entry, relax + 1);
-    }
-    if (fallback) {
-      entry.x = fallback.x;
-      entry.y = fallback.y;
-      entry.rotation = 0;
-      placed.push(fallback.box);
-      cursor = fallback.slot;
-      return true;
+    entry.x = x;
+    entry.y = y;
+    entry.rotation = 0;
+    placed.push(box);
+    cursor = slotIndex;
+    return box;
+  };
+  const placeWord = (entry: OrbWordPlan): boolean => {
+    const floor = minFs * 0.5;
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const start = cursor + 1;
+      for (let step = 0; step < POSTER_SLOTS.length; step++) {
+        const slotIndex = (start + step) % POSTER_SLOTS.length;
+        if (trySlot(entry, slotIndex)) return true;
+      }
+      if (entry.fontSize <= floor) break;
+      const scale = Math.max(floor / entry.fontSize, 0.88);
+      entry.fontSize *= scale;
+      entry.width *= scale;
+      entry.height *= scale;
     }
     return false;
   };
-  // Posters stay airy but keep the whole line on the globe: every word gets a
-  // slot along the path, and only very long lines park overflow off frame.
-  const POSTER_SUPPORT_LIMIT = 12;
+  // Every word gets a slot; anything that still cannot fit even at the size
+  // floor waits just outside the frame instead of landing on top of the line.
   others.forEach((entry, rank) => {
-    if (rank < POSTER_SUPPORT_LIMIT) {
-      placeWord(entry);
-      return;
-    }
-    const slot = (rank - POSTER_SUPPORT_LIMIT) % 4;
+    if (placeWord(entry)) return;
     const park: ReadonlyArray<readonly [number, number]> = [
-      [1.24, 0.26],
-      [-0.24, 0.34],
-      [0.5, 1.21],
-      [0.5, -0.17],
+      [1.26, 0.22],
+      [-0.26, 0.3],
+      [0.5, 1.24],
+      [0.5, -0.2],
     ];
-    const [px, py] = park[slot]!;
+    const [px, py] = park[rank % park.length]!;
     entry.x = px * w;
     entry.y = py * h;
     entry.rotation = 0;

@@ -116,6 +116,30 @@ describe('orb lyric planning', () => {
     }
   });
 
+  it('never lets poster words overlap, even on crowded lines', () => {
+    const lines = [
+      ['I', 'Was', 'at', 'There', 'On', 'The', 'ROaD'],
+      ['LIFE', 'out', 'of', 'CONTROL'],
+      ['and', 'I', 'KNOW', 'That', 'is', 'not', 'FaIR'],
+      ["That", "that", "don't", 'MEaN', 'I', 'aN', 'CaRe'],
+      ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'],
+    ];
+    for (const [index, words] of lines.entries()) {
+      for (const seed of [1, 7, 23, 91]) {
+        const line = plan(words, index, seed);
+        for (let i = 0; i < line.words.length; i++) {
+          for (let j = i + 1; j < line.words.length; j++) {
+            const a = line.words[i]!;
+            const b = line.words[j]!;
+            const ox = a.width / 2 + b.width / 2 - Math.abs(a.x - b.x);
+            const oy = a.height / 2 + b.height / 2 - Math.abs(a.y - b.y);
+            expect(ox <= 0 || oy <= 0).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
   it('keeps poster placement in lyric order along one ordered path', () => {
     const h = 1920;
     const line = plan(['I', 'Was', 'at', 'There', 'On', 'The', 'ROaD'], 0);

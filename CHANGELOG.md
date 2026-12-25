@@ -5,6 +5,16 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.9] - 2026-12-25
+
+### Fixed
+
+- Orb poster words can no longer overlap. Words are placed in lyric order and each one searches the whole slot path for a free spot with a clearance margin; when a poster is genuinely packed the type steps down until the word fits cleanly instead of landing on a neighbour.
+
+### Added
+
+- A unit test pins non-overlap across six real lines and four layout seeds.
+
 ## [2.8.8] - 2026-12-25
 
 ### Changed
