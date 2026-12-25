@@ -5,6 +5,12 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.0] - 2026-12-25
+
+### Added
+
+- New Orb lyric style: bold burgundy, ink and teal words orbit a luminous violet sphere grid, with close-up focus hops, motion blur, ghost trails and a full-phrase poster hold. Select "Orb - violet sphere" under Lyrics style in the Studio.
+
 ## [2.7.3] - 2026-12-21
 
 ### Changed

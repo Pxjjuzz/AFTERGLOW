@@ -8,9 +8,9 @@ export type OrbRole = 'hero' | 'costar' | 'second' | 'support';
 
 export const ORB_FONT_STACK = '"SF Pro Display", "Inter", sans-serif';
 
-// The reference type is a tight display cut. Squeezing glyphs horizontally
-// keeps the cap-height to line-width ratio of the reference words.
-const WORD_XSCALE = 0.86;
+// Glyph widths track the reference closely: an almost neutral horizontal
+// scale with SF Pro Display at heavy weights.
+const WORD_XSCALE = 0.95;
 
 // Sampled from the reference frames: very dark burgundy, midnight ink with an
 // indigo lean, and a saturated blue-green accent.
@@ -21,7 +21,7 @@ export const ORB_PALETTE: Record<OrbColorKind, readonly string[]> = {
 };
 
 const CONNECTOR =
-  /^(a|an|the|and|or|but|if|then|to|of|in|on|with|without|at|as|is|be|am|are|was|were|my|me|you|it|we|he|they|so|no|not|that|this|don|do|did|does|for|from|by|up|down|than)$/i;
+  /^(a|an|the|and|or|but|if|then|to|of|in|on|with|without|at|as|is|not|that|this|than|for|from|by|up|down|so|no|dont|doesnt|didnt|isnt|arent|wasnt|werent|cant|couldnt|wont|wouldnt|shouldnt|aint|havent|hasnt|hadnt)$/i;
 
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
@@ -36,6 +36,10 @@ function withUppercaseI(word: string) {
 
 function cleanWord(word: string) {
   return word.replace(/[^\p{L}'’]/gu, '');
+}
+
+function isConnector(word: string) {
+  return CONNECTOR.test(word.replace(/['’]/g, ''));
 }
 
 export function orbCaseText(text: string, mode: OrbCaseMode, rng: () => number): string {
@@ -56,17 +60,30 @@ export function orbCaseText(text: string, mode: OrbCaseMode, rng: () => number):
   const chars = Array.from(text);
   const letters = chars.reduce((count, char) => count + (/\p{L}/u.test(char) ? 1 : 0), 0);
   if (letters < 2) return withUppercaseI(text.toLowerCase());
-  for (let attempt = 0; attempt < 8; attempt++) {
-    let upper = 0;
-    const mixed = chars.map((char) => {
-      if (!/\p{L}/u.test(char)) return char;
-      if (rng() < 0.5) {
-        upper++;
-        return char.toUpperCase();
-      }
-      return char.toLowerCase();
-    });
-    if (upper > 0 && upper < letters) return mixed.join('');
+  // Alternate short upper/lower runs so mixed-case words read like
+  // "CaRe", "BeCaME" or "ROaD" rather than random noise.
+  for (let attempt = 0; attempt < 10; attempt++) {
+    let upper = rng() < 0.82;
+    let run = 1 + Math.floor(rng() * (upper ? 2 : 1));
+    let upperCount = 0;
+    let lowerCount = 0;
+    const out = chars
+      .map((char) => {
+        if (!/\p{L}/u.test(char)) return char;
+        const next = upper ? char.toUpperCase() : char.toLowerCase();
+        if (upper) upperCount++;
+        else lowerCount++;
+        run--;
+        if (run <= 0) {
+          upper = !upper;
+          run = 1 + Math.floor(rng() * 2);
+        }
+        return next;
+      })
+      .join('');
+    if (upperCount > 0 && lowerCount > 0 && upperCount <= Math.ceil(letters * 0.6)) {
+      return out;
+    }
   }
   let seen = 0;
   return chars
@@ -101,6 +118,7 @@ export interface OrbLinePlan {
   focusRolls: number[];
   focusJitterX: number[];
   focusJitterY: number[];
+  focusWidth: number[];
   posterRoll: number;
   posterPanX: number;
   posterPanY: number;
@@ -110,72 +128,50 @@ export interface OrbLinePlan {
 /** Width of `text` at a 100px font size in the chosen weight. */
 export type OrbMeasure = (text: string, weight: number) => number;
 
-// Poster slots in normalized frame coordinates. The upper band carries the
-// co-star, second word and smaller connectors; a few low corner slots let
-// large words sit beside the hero or bleed off the frame edges.
-const COSTAR_SLOTS: ReadonlyArray<readonly [number, number]> = [
-  [0.19, 0.29],
-  [0.8, 0.3],
-  [0.43, 0.32],
-  [0.16, 0.41],
-  [0.73, 0.25],
-  [0.31, 0.22],
-  [0.13, 0.2],
-  [0.86, 0.4],
-  [0.6, 0.36],
-  [0.42, 0.15],
-  [0.68, 0.14],
-  [0.11, 0.34],
+// Poster slots in normalized frame coordinates. Most words hang in a loose
+// crown above the hero (top band, upper flanks, mid flanks); edge slots let a
+// few bleed off the sides, and bottom slots are only used when a long line
+// runs out of room.
+const TOP_SLOTS: ReadonlyArray<readonly [number, number]> = [
+  [0.2, 0.11],
+  [0.35, 0.085],
+  [0.5, 0.1],
+  [0.65, 0.085],
+  [0.8, 0.11],
+  [0.27, 0.165],
+  [0.43, 0.175],
+  [0.58, 0.175],
+  [0.73, 0.165],
 ];
-
-const SECOND_SLOTS: ReadonlyArray<readonly [number, number]> = [
-  [0.45, 0.33],
-  [0.83, 0.33],
-  [0.19, 0.3],
-  [0.36, 0.15],
-  [0.68, 0.15],
-  [0.11, 0.33],
-  [0.3, 0.2],
-  [0.55, 0.2],
-  [0.85, 0.34],
-  [0.16, 0.44],
-  [0.62, 0.37],
-  [0.24, 0.13],
+const FLANK_SLOTS: ReadonlyArray<readonly [number, number]> = [
+  [0.13, 0.25],
+  [0.27, 0.27],
+  [0.73, 0.27],
+  [0.87, 0.25],
+  [0.1, 0.36],
+  [0.9, 0.36],
+  [0.22, 0.37],
+  [0.78, 0.37],
+  [0.38, 0.33],
+  [0.62, 0.34],
 ];
-
-const SUPPORT_SLOTS: ReadonlyArray<readonly [number, number]> = [
-  [0.36, 0.085],
-  [0.66, 0.11],
-  [0.2, 0.13],
-  [0.8, 0.15],
-  [0.5, 0.07],
-  [0.12, 0.25],
-  [0.88, 0.27],
-  [0.28, 0.2],
-  [0.62, 0.21],
-  [0.07, 0.38],
-  [0.93, 0.4],
-  [0.06, 0.46],
-  [0.94, 0.47],
-  [0.42, 0.1],
-  [0.74, 0.24],
-  [0.24, 0.36],
-  [0.75, 0.37],
-  [0.5, 0.25],
-  [0.1, 0.1],
-  [0.9, 0.08],
-  [0.04, 0.24],
-  [0.96, 0.22],
-  [0.04, 0.62],
-  [0.96, 0.63],
-  [0.15, 0.74],
-  [0.85, 0.75],
-  [0.32, 0.86],
-  [0.68, 0.88],
-  [0.06, 0.86],
-  [0.94, 0.86],
-  [0.36, 0.14],
-  [0.64, 0.14],
+const EDGE_SLOTS: ReadonlyArray<readonly [number, number]> = [
+  [0.075, 0.24],
+  [0.925, 0.25],
+  [0.065, 0.4],
+  [0.935, 0.41],
+  [0.085, 0.55],
+  [0.915, 0.56],
+];
+const BOTTOM_SLOTS: ReadonlyArray<readonly [number, number]> = [
+  [0.2, 0.84],
+  [0.42, 0.9],
+  [0.68, 0.9],
+  [0.82, 0.8],
+  [0.26, 0.72],
+  [0.74, 0.72],
+  [0.1, 0.92],
+  [0.9, 0.92],
 ];
 
 function shuffled<T>(items: readonly T[], rng: () => number): T[] {
@@ -220,24 +216,19 @@ function overlaps(a: Box, b: Box, gap: number) {
   );
 }
 
-function fitsFrame(
-  box: Box,
-  w: number,
-  h: number,
-  maxBleedX: number,
-  maxBleedY: number,
-) {
+// Supporting words may hang well past the frame edges (that bleed is part of
+// the composition), but enough of the word has to remain on screen to read.
+function fitsPoster(box: Box, w: number, h: number, edge: boolean) {
   const visW = Math.min(w, box.x + box.hw) - Math.max(0, box.x - box.hw);
   const visH = Math.min(h, box.y + box.hh) - Math.max(0, box.y - box.hh);
-  if (visW <= 0 || visH <= 0) return false;
-  return (
-    visW >= box.hw * 2 * (1 - maxBleedX) &&
-    visH >= box.hh * 2 * (1 - maxBleedY) &&
-    box.x + box.hw > w * 0.02 &&
-    box.x - box.hw < w * 0.98 &&
-    box.y + box.hh < h * 0.985 &&
-    box.y - box.hh > h * 0.012
-  );
+  if (visW <= w * 0.04 || visH <= h * 0.02) return false;
+  const needW = box.hw * 2 * (edge ? 0.55 : 0.97);
+  const needH = box.hh * 2 * (edge ? 0.8 : 1);
+  if (visW < needW || visH < needH) return false;
+  if (!edge && (box.x + box.hw > w * 0.99 || box.x - box.hw < w * 0.01)) {
+    return false;
+  }
+  return box.y + box.hh < h * 1.04 && box.y - box.hh > -h * 0.03;
 }
 
 export function planOrbLine(
@@ -291,7 +282,6 @@ export function planOrbLine(
   }
 
   const entries: OrbWordPlan[] = words.map((text, index) => {
-    const clean = cleanWord(text);
     const role: OrbRole =
       index === heroIndex
         ? 'hero'
@@ -300,26 +290,19 @@ export function planOrbLine(
           : index === secondIndex
             ? 'second'
             : 'support';
-    const connector = CONNECTOR.test(clean);
+    const connector = isConnector(text);
     const pick = rng();
     let caseMode: OrbCaseMode;
     if (isPronounI(text)) caseMode = 'upper';
     else if (role === 'hero') {
-      caseMode = pick < 0.42 ? 'mixed' : pick < 0.74 ? 'upper' : pick < 0.96 ? 'title' : 'lower';
+      caseMode = pick < 0.54 ? 'mixed' : pick < 0.78 ? 'upper' : pick < 0.94 ? 'title' : 'lower';
     } else if (connector) {
       caseMode = pick < 0.72 ? 'lower' : pick < 0.9 ? 'title' : pick < 0.97 ? 'upper' : 'mixed';
     } else {
-      caseMode = pick < 0.3 ? 'title' : pick < 0.58 ? 'upper' : pick < 0.88 ? 'mixed' : 'lower';
+      caseMode = pick < 0.3 ? 'title' : pick < 0.52 ? 'upper' : pick < 0.86 ? 'mixed' : 'lower';
     }
     const display = orbCaseText(text, caseMode, rng);
-    const weight =
-      role === 'hero'
-        ? 800
-        : connector || clean.length <= 1
-          ? 600
-          : rng() < 0.3
-            ? 600
-            : 700;
+    const weight = role !== 'support' || connector || rng() < 0.45 ? 800 : 700;
     return {
       index,
       text,
@@ -338,42 +321,40 @@ export function planOrbLine(
     };
   });
 
-  // Colours: the hero is always burgundy; one non-hero word carries the teal
-  // accent (usually a small connector or the co-star), the rest lean ink.
+  // Colours: the hero is always burgundy; pronouns written as I stay ink;
+  // short function words lean teal (about two in five); longer content words
+  // are burgundy a bit over a third of the time and ink otherwise.
   for (const entry of entries) {
-    if (entry.role === 'hero') entry.colorKind = 'maroon';
+    if (entry.role === 'hero') {
+      entry.colorKind = 'maroon';
+      continue;
+    }
+    if (isPronounI(entry.text)) {
+      entry.colorKind = 'ink';
+      continue;
+    }
+    const clean = cleanWord(entry.text);
+    const connector = isConnector(entry.text);
+    const short = connector || clean.length <= 2;
+    const roll = rng();
+    if (short) {
+      entry.colorKind = roll < 0.28 ? 'teal' : roll < 0.92 ? 'ink' : 'maroon';
+    } else {
+      const maroonChance = entry.role === 'costar' ? 0.46 : 0.36;
+      entry.colorKind =
+        roll < maroonChance ? 'maroon' : roll < maroonChance + 0.02 ? 'teal' : 'ink';
+    }
   }
-  if (n <= 2) {
-    for (const entry of entries) {
-      if (entry.role === 'hero') continue;
-      entry.colorKind = rng() < 0.6 ? 'teal' : 'ink';
-    }
-  } else {
-    const candidates = entries.filter((entry) => entry.role !== 'hero');
-    let tealPick = candidates[0]!;
-    let bestWeight = -1;
-    for (const entry of candidates) {
-      const short = cleanWord(entry.text).length <= 2;
-      const base =
-        entry.role === 'costar'
-          ? 1.3
-          : entry.role === 'second'
-            ? 1.1
-            : short || isPronounI(entry.text)
-              ? 2.4
-              : 0.7;
-      const score = base + rng() * 1.4;
-      if (score > bestWeight) {
-        bestWeight = score;
-        tealPick = entry;
-      }
-    }
-    for (const entry of candidates) {
-      if (entry === tealPick) entry.colorKind = 'teal';
-      else if (entry.role === 'costar') entry.colorKind = rng() < 0.6 ? 'maroon' : 'ink';
-      else if (entry.role === 'second') entry.colorKind = rng() < 0.55 ? 'ink' : 'maroon';
-      else entry.colorKind = rng() < 0.78 ? 'ink' : 'maroon';
-    }
+  if (n >= 4 && !entries.some((entry) => entry.colorKind === 'teal') && rng() < 0.8) {
+    const pool = entries.filter(
+      (entry) => entry.role !== 'hero' && !isPronounI(entry.text),
+    );
+    const shortPool = pool.filter(
+      (entry) => isConnector(entry.text) || cleanWord(entry.text).length <= 3,
+    );
+    const pickFrom = shortPool.length ? shortPool : pool;
+    const target = pickFrom[Math.floor(rng() * pickFrom.length)];
+    if (target) target.colorKind = 'teal';
   }
   for (const entry of entries) {
     const palette = ORB_PALETTE[entry.colorKind];
@@ -383,61 +364,68 @@ export function planOrbLine(
   const hasDescender = (text: string) => /[gjpqy]/i.test(text) || /[Q,]/.test(text);
   const warp = (text: string, weight: number) => Math.max(1, measure(text, weight)) * WORD_XSCALE;
 
-  // Sizes: the hero is fitted to the frame width; other words take poster-scale
-  // tiers, with short words allowed to grow tall. Long lines sometimes use a
-  // medium hero so the supporting words share the frame.
+  // Sizes: the hero fills most of the frame width at poster time and some
+  // lines pick a tighter hero. Supporting words sit at poster scale (most are
+  // a fifth to a third of frame width) with the occasional larger co-star.
   const heroModeRoll = rng();
   for (const entry of entries) {
     const clean = cleanWord(entry.text);
-    const connector = CONNECTOR.test(clean);
+    const connector = isConnector(entry.text);
     const w100 = warp(entry.display, entry.weight);
     let fs: number;
     if (entry.role === 'hero') {
       let targetW: number;
-      if (n === 1) targetW = (0.58 + rng() * 0.12) * w;
-      else if (n >= 5 && heroModeRoll < 0.3) {
-        targetW = (0.58 + rng() * 0.12) * w;
+      if (n === 1) targetW = (0.78 + rng() * 0.12) * w;
+      else if (heroModeRoll < 0.14) {
+        targetW = (0.62 + rng() * 0.12) * w;
       } else {
-        targetW = (0.78 + rng() * 0.12) * w;
+        targetW = clamp(0.83 + (rng() - 0.5) * 0.12, 0.66, 0.94) * w;
       }
-      fs = clamp((targetW * 100) / w100, unit * 0.12, unit * 0.44);
+      fs = clamp((targetW * 100) / w100, unit * 0.21, unit * 0.56);
     } else if (entry.role === 'costar') {
-      fs = unit * (0.2 + rng() * 0.12);
+      fs = unit * (rng() < 0.24 ? 0.29 + rng() * 0.07 : 0.16 + rng() * 0.12);
     } else if (entry.role === 'second') {
-      fs = unit * (0.18 + rng() * 0.12);
+      fs = unit * (0.14 + rng() * 0.11);
     } else if (isPronounI(entry.text)) {
-      fs = unit * (0.2 + rng() * 0.06);
+      fs = unit * (0.1 + rng() * 0.035);
     } else if (connector) {
-      fs = unit * (clean.length <= 2 ? 0.11 + rng() * 0.07 : 0.15 + rng() * 0.07);
-    } else if (clean.length >= 7) {
-      fs = unit * (0.13 + rng() * 0.05);
+      fs = unit * (clean.length <= 2 ? 0.12 + rng() * 0.12 : 0.11 + rng() * 0.09);
+    } else if (clean.length >= 9) {
+      fs = unit * (0.1 + rng() * 0.05);
+    } else if (clean.length >= 6) {
+      fs = unit * (0.12 + rng() * 0.06);
     } else {
-      fs = unit * (0.16 + rng() * 0.07);
+      fs = unit * (0.14 + rng() * 0.1);
     }
     if (entry.role !== 'hero') {
-      const maxFs = (0.62 * w * 100) / w100;
-      fs = Math.min(fs, maxFs);
+      const maxW = (entry.role === 'costar' ? 0.4 : 0.32) * w;
+      fs = Math.min(fs, (maxW * 100) / w100);
     }
-    entry.fontSize = Math.max(minFs, fs);
+    entry.fontSize = Math.max(minFs * 0.9, fs);
     entry.width = (w100 * entry.fontSize) / 100;
     entry.height = entry.fontSize * (hasDescender(entry.display) ? 0.86 : 0.74);
+    const heroRoll = rng();
     entry.rotation =
       entry.role === 'hero'
-        ? (rng() - 0.5) * 0.08
-        : (rng() < 0.5 ? -1 : 1) * (connector && entry.role === 'support' ? 0.07 : 0.12);
+        ? heroRoll < 0.18
+          ? (rng() < 0.5 ? -1 : 1) * (0.06 + rng() * 0.07)
+          : (rng() - 0.5) * 0.07
+        : 0;
   }
 
   const placed: Box[] = [];
   const hero = entries[heroIndex]!;
   if (hero) {
-    hero.x = w * (0.5 + (rng() - 0.5) * 0.04);
-    const heroHigh = n >= 4 && rng() < 0.24;
+    hero.x = w * (0.5 + (rng() - 0.5) * 0.045);
+    const heroHigh = n >= 4 && rng() < 0.18;
     hero.y =
       h *
-      (n === 1 ? 0.51 : heroHigh ? 0.4 + (rng() - 0.5) * 0.04 : 0.535 + (rng() - 0.5) * 0.03);
+      (n === 1
+        ? 0.505
+        : 0.512 + (heroHigh ? -0.055 : 0) + (rng() - 0.5) * 0.03);
     const box = rotatedBox(hero.x, hero.y, hero.width, hero.height, hero.rotation);
-    const minX = box.hw + w * 0.015;
-    const maxX = w - box.hw - w * 0.015;
+    const minX = box.hw - w * 0.025;
+    const maxX = w - box.hw + w * 0.025;
     if (minX <= maxX) hero.x = clamp(hero.x, minX, maxX);
     placed.push(rotatedBox(hero.x, hero.y, hero.width, hero.height, hero.rotation));
   }
@@ -449,44 +437,49 @@ export function planOrbLine(
       return rank(b.role) - rank(a.role) || b.fontSize - a.fontSize || a.index - b.index;
     });
 
+  const heroBox = placed[0] ?? null;
   const placeWord = (entry: OrbWordPlan, relax = 0): boolean => {
     const pool =
-      entry.role === 'costar'
-        ? shuffled(COSTAR_SLOTS, rng)
-        : entry.role === 'second'
-          ? shuffled(SECOND_SLOTS, rng)
-          : shuffled(SUPPORT_SLOTS, rng);
-    const gap = unit * (relax === 0 ? (entry.role === 'support' ? 0.006 : 0.012) : 0.001);
+      entry.role === 'costar' || entry.role === 'second'
+        ? [
+            ...shuffled(FLANK_SLOTS, rng),
+            ...shuffled(TOP_SLOTS, rng),
+            ...shuffled(EDGE_SLOTS, rng),
+            ...shuffled(BOTTOM_SLOTS, rng),
+          ]
+        : [
+            ...shuffled(TOP_SLOTS, rng),
+            ...shuffled(FLANK_SLOTS, rng),
+            ...shuffled(BOTTOM_SLOTS, rng),
+            ...shuffled(EDGE_SLOTS, rng),
+          ];
+    const gap = unit * 0.006;
     let fallback: Box | null = null;
     let fallbackX = 0;
     let fallbackY = 0;
+    let fallbackRot = 0;
     let fallbackOverlap = Infinity;
-    const baseTilt =
-      entry.role === 'costar' ? 0.12 : entry.role === 'second' ? 0.115 : 0.1;
+    const baseTilt = entry.role === 'support' ? 0.105 : 0.125;
     for (const [sx, sy] of pool) {
-      const x = sx * w + (rng() - 0.5) * w * 0.05;
-      const y = sy * h + (rng() - 0.5) * h * 0.028;
+      const x = sx * w + (rng() - 0.5) * w * 0.035;
+      const y = sy * h + (rng() - 0.5) * h * 0.02;
       const side = sx < 0.5 ? -1 : 1;
-      const mag = baseTilt * (0.55 + rng() * 0.6) * (rng() < 0.86 ? 1 : -0.45);
+      // Words near the middle stay nearly level; flank words fan outward.
+      const pull = clamp(1 - Math.abs(sx - 0.5) * 1.8, 0.12, 1);
+      const mag = baseTilt * pull * (0.7 + rng() * 0.8) * (rng() < 0.9 ? 1 : -0.5);
       const rot = side * mag;
       const box = rotatedBox(x, y, entry.width, entry.height, rot);
-      entry.rotation = rot;
-      const edge = sx < 0.12 || sx > 0.88;
-      const corner = sx < 0.08 || sx > 0.92;
-      const bleedX = edge
-        ? entry.role === 'support' || corner
-          ? 0.46
-          : 0.24
-        : 0.05;
-      const bleedY = sy < 0.06 ? 0.3 : 0.04;
-      if (!fitsFrame(box, w, h, bleedX, bleedY)) continue;
+      const edge = sx < 0.08 || sx > 0.92 || sy < 0.07 || sy > 0.945;
+      if (!fitsPoster(box, w, h, edge)) continue;
+      if (heroBox && overlaps(box, heroBox, gap * 2)) continue;
       const overlap = placed.reduce(
         (sum, other) => sum + (overlaps(box, other, gap) ? 1 : 0),
         0,
       );
-      if (overlap === 0) {
+      if (overlap === 0 || (edge && overlap <= 1)) {
         entry.x = x;
         entry.y = y;
+        entry.rotation = rot;
         placed.push(box);
         return true;
       }
@@ -495,29 +488,56 @@ export function planOrbLine(
         fallback = box;
         fallbackX = x;
         fallbackY = y;
+        fallbackRot = rot;
       }
     }
-    if (relax < 2 && entry.fontSize > minFs * 1.05) {
-      const shrink = relax === 0 ? 0.84 : 0.88;
-      entry.fontSize = Math.max(minFs, entry.fontSize * shrink);
-      entry.width *= shrink;
-      entry.height *= shrink;
+    if (relax < 1 && entry.fontSize > minFs * 1.12) {
+      entry.fontSize *= 0.84;
+      entry.width *= 0.84;
+      entry.height *= 0.84;
       return placeWord(entry, relax + 1);
     }
     if (fallback) {
       entry.x = fallbackX;
       entry.y = fallbackY;
+      entry.rotation = fallbackRot;
       placed.push(fallback);
     }
     return false;
   };
-  for (const entry of others) placeWord(entry);
+  // Posters stay airy: at most four supporting words share the frame with the
+  // hero. Any extra words are parked just outside the poster frame so they
+  // still exist for the close-up hops without crowding the wide shot.
+  const POSTER_SUPPORT_LIMIT = 4;
+  others.forEach((entry, rank) => {
+    if (rank < POSTER_SUPPORT_LIMIT) {
+      placeWord(entry);
+      return;
+    }
+    const slot = (rank - POSTER_SUPPORT_LIMIT) % 4;
+    const park: ReadonlyArray<readonly [number, number]> = [
+      [1.24, 0.26],
+      [-0.24, 0.34],
+      [0.5, 1.21],
+      [0.5, -0.17],
+    ];
+    const [px, py] = park[slot]!;
+    entry.x = px * w;
+    entry.y = py * h;
+    entry.rotation = 0.22;
+  });
 
   const focusRolls = entries.map(
-    () => (rng() < 0.5 ? -1 : 1) * (0.01 + rng() * 0.025),
+    () => (rng() < 0.5 ? -1 : 1) * (0.02 + rng() * 0.075),
   );
   const focusJitterX = entries.map(() => (rng() - 0.5) * 2);
   const focusJitterY = entries.map(() => (rng() - 0.5) * 2);
+  const heroWidthFrac = hero ? hero.width / w : 0.7;
+  const focusWidth = entries.map((entry) =>
+    entry.role === 'hero'
+      ? clamp(heroWidthFrac * (0.88 + rng() * 0.2), 0.52, 0.92)
+      : 0.48 + rng() * 0.4,
+  );
   const posterRoll = (rng() - 0.5) * 0.03;
   const posterPanX = (rng() - 0.5) * 16;
   const posterPanY = (rng() - 0.5) * 14;
@@ -527,6 +547,7 @@ export function planOrbLine(
     focusRolls,
     focusJitterX,
     focusJitterY,
+    focusWidth,
     posterRoll,
     posterPanX,
     posterPanY,
@@ -539,14 +560,72 @@ export function planOrbLine(
 // ---------------------------------------------------------------------------
 
 const TAU = Math.PI * 2;
-const DEG = Math.PI / 180;
-const CAM_DISTANCE = 9;
-// Angular steps measured from the reference grid: cells sit around 250-300px
-// on the equator, shrinking toward the visible pole near the top of frame.
-const LON_STEP = 0.21;
-const LAT_STEP = 0.21;
-const GRID_LAT_MAX = 1.45;
-const BASE_FOCAL = (10600 / 1080) * 1;
+const LON_STEP = 0.062;
+const LAT_STEP = 0.062;
+const GRID_LAT_MAX = 1.48;
+// The wireframe reads as a close-up sphere: angular grid directions are bent
+// through a barrel map whose screen radius saturates at GLOBE_LIMIT times the
+// half-diagonal. Lines compress hard toward the frame edges (as on a globe)
+// while the mapped surface still covers the whole frame at any zoom.
+const GLOBE_LIMIT = 1.2;
+// On-screen cell width at zoom 1, as a fraction of frame width (1080p: 106px).
+const BASE_CELL_FRAC = 0.098;
+
+// Global grid zoom over the piece's timeline, in seconds. Zoom 1 puts grid
+// cells at roughly 95px on a 1080px-wide frame; panels zoom in for posters and
+// push/pull through close-ups.
+const GRID_ZOOM_KEYS: ReadonlyArray<readonly [number, number]> = [
+  [0.0, 2.85],
+  [0.25, 2.8],
+  [0.9, 2.5],
+  [1.0, 2.4],
+  [1.3, 2.2],
+  [1.75, 2.1],
+  [2.2, 1.8],
+  [2.9, 1.15],
+  [3.4, 1.0],
+  [3.95, 1.0],
+  [4.25, 1.25],
+  [4.6, 1.35],
+  [4.95, 1.9],
+  [5.15, 1.85],
+  [5.4, 1.45],
+  [5.75, 1.35],
+  [6.4, 1.15],
+  [7.1, 1.05],
+  [7.6, 1.05],
+  [8.0, 1.15],
+  [8.25, 1.35],
+  [8.6, 1.5],
+  [8.9, 1.65],
+  [9.25, 1.6],
+  [9.7, 1.6],
+  [10.1, 1.9],
+  [10.25, 2.2],
+  [10.5, 2.5],
+  [10.75, 2.9],
+  [10.95, 2.5],
+  [11.1, 2.35],
+  [11.35, 2.3],
+  [11.6, 2.3],
+  [12.5, 2.3],
+];
+
+function gridZoomAt(timeMs: number) {
+  const t = timeMs / 1000;
+  const keys = GRID_ZOOM_KEYS;
+  if (t <= keys[0]![0]) return keys[0]![1];
+  for (let i = 1; i < keys.length; i++) {
+    const prev = keys[i - 1]!;
+    const next = keys[i]!;
+    if (t <= next[0]) {
+      const raw = (t - prev[0]) / Math.max(1e-4, next[0] - prev[0]);
+      const s = raw * raw * (3 - 2 * raw);
+      return prev[1] + (next[1] - prev[1]) * s;
+    }
+  }
+  return keys[keys.length - 1]![1];
+}
 
 const easeOutCubic = (x: number) => 1 - (1 - clamp(x, 0, 1)) ** 3;
 const easeInOutCubic = (x: number) => {
@@ -564,18 +643,21 @@ interface Lens {
   h: number;
   cx: number;
   gy: number;
-  f0: number;
-  d: number;
+  radius: number;
+  limit: number;
+  baseCell: number;
 }
 
 function makeLens(w: number, h: number): Lens {
+  const radius = Math.hypot(w / 2, h / 2);
   return {
     w,
     h,
     cx: w / 2,
     gy: h * 0.5,
-    f0: w * BASE_FOCAL,
-    d: CAM_DISTANCE,
+    radius,
+    limit: radius * GLOBE_LIMIT,
+    baseCell: w * BASE_CELL_FRAC,
   };
 }
 
@@ -597,12 +679,14 @@ interface Projector {
   sr: number;
   cx: number;
   gy: number;
-  f: number;
-  d: number;
-  invD: number;
+  limit: number;
+  lambda: number;
 }
 
+const MAX_VIEW_ANGLE = 1.48;
+
 function makeProjector(lens: Lens, cam: Camera): Projector {
+  const zoom = Math.max(0.01, cam.zoom);
   return {
     cy: Math.cos(cam.yaw),
     sy: Math.sin(cam.yaw),
@@ -612,9 +696,8 @@ function makeProjector(lens: Lens, cam: Camera): Projector {
     sr: Math.sin(cam.roll),
     cx: lens.cx + cam.panX,
     gy: lens.gy + cam.panY,
-    f: lens.f0 * cam.zoom,
-    d: lens.d,
-    invD: 1 / lens.d,
+    limit: lens.limit,
+    lambda: (lens.limit * LON_STEP) / (lens.baseCell * zoom),
   };
 }
 
@@ -623,11 +706,14 @@ function projectPoint(p: Projector, x: number, y: number, z: number): [number, n
   const z1 = x * p.sy + z * p.cy;
   const y2 = y * p.cp - z1 * p.sp;
   const z2 = y * p.sp + z1 * p.cp;
-  if (z2 <= p.invD + 0.004) return null;
+  const theta = Math.acos(clamp(z2, -1, 1));
+  if (theta > MAX_VIEW_ANGLE) return null;
   const x3 = x1 * p.cr - y2 * p.sr;
   const y3 = x1 * p.sr + y2 * p.cr;
-  const den = p.d - z2;
-  return [p.cx + (p.f * x3) / den, p.gy - (p.f * y3) / den];
+  const sin = Math.hypot(x3, y3);
+  const r = p.limit * (1 - Math.exp(-theta / p.lambda));
+  const k = sin > 1e-6 ? r / sin : 0;
+  return [p.cx + x3 * k, p.gy - y3 * k];
 }
 
 function lerpCamera(a: Camera, b: Camera, t: number): Camera {
@@ -683,7 +769,8 @@ interface OrbLineRuntime {
   key: string;
   plan: OrbLinePlan;
   words: OrbWordRuntime[];
-  starts: number[];
+  arrivals: number[];
+  spawns: number[];
   focusCams: Camera[];
   posterCam: Camera;
   transitions: OrbTransition[];
@@ -699,12 +786,12 @@ interface OrbSceneState {
 }
 
 const gridMeridians: number[] = [];
-for (let k = -16; k <= 16; k++) gridMeridians.push(k * LON_STEP);
+for (let k = -50; k <= 50; k++) gridMeridians.push(k * LON_STEP);
 const gridParallels: number[] = [];
-for (let k = -7; k <= 7; k++) gridParallels.push(k * LAT_STEP);
+for (let k = -23; k <= 23; k++) gridParallels.push(k * LAT_STEP);
 
-const MERIDIAN_SAMPLES = 57;
-const PARALLEL_SAMPLES = 145;
+const MERIDIAN_SAMPLES = 81;
+const PARALLEL_SAMPLES = 161;
 const meridianCurves = gridMeridians.map((lon) => {
   const pts = new Float32Array(MERIDIAN_SAMPLES * 3);
   for (let i = 0; i < MERIDIAN_SAMPLES; i++) {
@@ -736,9 +823,9 @@ function buildWordRuntime(
   const out: OrbWordRuntime[] = [];
   const probe = measureCanvas.getContext('2d')!;
   for (const word of plan.words) {
-    const maxZoom = clamp(focusZooms[word.index] ?? 1.5, 1.05, 3.6) * 1.06;
-    const texScale = clamp(maxZoom, 2.1, 3.2);
-    const fontPx = clamp(word.fontSize * texScale, 24, 780);
+    const maxZoom = clamp(focusZooms[word.index] ?? 1.5, 1.05, 5.8) * 1.05;
+    const texScale = clamp(maxZoom, 2.1, 5.6);
+    const fontPx = clamp(word.fontSize * texScale, 24, 920);
     probe.font = `${word.weight} ${fontPx}px ${ORB_FONT_STACK}`;
     const metrics = probe.measureText(word.display);
     const ascent = metrics.actualBoundingBoxAscent || fontPx * 0.72;
@@ -797,20 +884,47 @@ export function createOrbScene() {
     const lineStart = frame.line.startMs;
     const nextStart = lines[frame.index + 1]?.startMs ?? null;
 
-    // Word timing: explicit stamps are honoured; otherwise stagger words on a
-    // steady cadence that leaves room for the poster hold and blank grid.
+    // Word timing: explicit stamps are honoured; otherwise each word gets a
+    // roughly quarter-second beat, stretched slightly for longer lines and
+    // compressed when the line has many words or little room.
     const explicit = frame.line.wordTimings.some(
       (timing) => typeof timing?.startMs === 'number',
     );
-    let starts = frame.starts.slice();
+    let arrivals = frame.starts.slice();
     if (!explicit && n > 1) {
-      const interval = nextStart != null ? nextStart - lineStart : 2200;
-      const tail = n >= 5 ? 340 : 560;
-      const span = Math.max((n - 1) * 180, interval - tail);
-      const cadence = clamp(span / (n - 1), 185, 260);
-      starts = plan.words.map((_, i) => lineStart + i * cadence);
+      const interval = nextStart != null ? nextStart - lineStart : 2300;
+      // Cadence follows the line's density: about four fifths of an even
+      // split, with the final (usually emphasized) word given extra room.
+      const cadence = clamp((interval * 0.82) / n, 160, 360);
+      const tail = n >= 6 ? 1.25 : 1.15;
+      const first = clamp(cadence * 0.18, 38, 70);
+      arrivals = [lineStart + first];
+      for (let i = 1; i < n; i++) {
+        const gap = i === n - 1 ? cadence * tail : cadence;
+        arrivals.push(arrivals[i - 1]! + gap);
+      }
+      if (nextStart != null) {
+        const latest = nextStart - 200;
+        const last = arrivals[arrivals.length - 1]!;
+        if (last > latest) {
+          const k = (latest - lineStart - first) / Math.max(1, last - lineStart - first);
+          arrivals = arrivals.map((ms) => lineStart + first + (ms - lineStart - first) * k);
+        }
+      }
     }
-    if (n > 0) starts[0] = lineStart;
+    if (n === 1) {
+      arrivals[0] = lineStart;
+    } else if (n > 1) {
+      arrivals[0] = clamp(arrivals[0] ?? lineStart, lineStart, lineStart + 160);
+    }
+    // A word fades in shortly after the camera starts travelling toward it so
+    // it is already visible through the hop and crisp when it arrives.
+    const spawns = plan.words.map((_, i) => {
+      if (i === 0) return lineStart - 220;
+      const arrival = arrivals[i] ?? lineStart;
+      const gap = Math.max(80, arrival - (arrivals[i - 1] ?? lineStart));
+      return arrival - gap * 0.68;
+    });
 
     const pivotX = w / 2;
     const pivotY = h * 0.52;
@@ -823,8 +937,8 @@ export function createOrbScene() {
       panY: plan.posterPanY,
     };
 
-    // Per-word focus cameras: zoom so the word fills the frame the way the
-    // reference close-ups do, and pan its centre to the middle of the screen.
+    // Per-word focus cameras: zoom so the word lands large the way the
+    // reference close-ups do, and pan its centre near the middle of the screen.
     const focusZooms: number[] = [];
     const focusCams: Camera[] = plan.words.map((word, i) => {
       const clean = cleanWord(word.text);
@@ -832,14 +946,22 @@ export function createOrbScene() {
         Math.max(1, measure(word.display, word.weight)) * WORD_XSCALE;
       const heightLimit =
         unit *
-        (clean.length <= 1 ? 0.54 : clean.length <= 3 ? 0.47 : clean.length <= 5 ? 0.44 : 0.4);
-      const widthLimit = (0.86 * w * 100) / w100;
+        (clean.length <= 1
+          ? 0.5
+          : clean.length <= 2
+            ? 0.46
+            : clean.length <= 4
+              ? 0.42
+              : clean.length <= 6
+                ? 0.38
+                : 0.36);
+      const widthLimit = ((plan.focusWidth[i] ?? 0.74) * w * 100) / w100;
       const focusFs = Math.min(widthLimit, heightLimit);
-      const zoom = clamp(focusFs / Math.max(1, word.fontSize), 1.08, 3.6);
+      const zoom = clamp(focusFs / Math.max(1, word.fontSize), 1, 5.6);
       focusZooms[i] = zoom;
       const roll = plan.focusRolls[i] ?? 0;
-      const tx = w * (0.5 + (plan.focusJitterX[i] ?? 0) * 0.065);
-      const ty = h * (0.5 + (plan.focusJitterY[i] ?? 0) * 0.042);
+      const tx = w * (0.5 + (plan.focusJitterX[i] ?? 0) * 0.085);
+      const ty = h * (0.52 + (plan.focusJitterY[i] ?? 0) * 0.045);
       const c = Math.cos(roll);
       const s = Math.sin(roll);
       const dx = (word.x - pivotX) * zoom;
@@ -859,46 +981,57 @@ export function createOrbScene() {
     const words = buildWordRuntime(plan, state.measureCanvas, focusZooms);
 
     const last = Math.max(0, n - 1);
-    const lastStart = starts[last] ?? lineStart;
-    const horizon = nextStart ?? lastStart + 1500;
-    const available = horizon - lastStart;
+    const lastArrival = n > 0 ? (arrivals[last] ?? lineStart) : lineStart;
+    const naturalEnd = nextStart != null ? nextStart - 80 : lastArrival + 2300;
+    const gapAvail = Math.max(40, naturalEnd - lastArrival);
+
+    // Poster hold: swing the camera back to the full composition shortly
+    // after the hero lands, hold it, then fade the line out.
     let aPoster: number;
     let posterDur: number;
     let exitDur: number;
-    let hideAt: number;
-    if (available >= 700) {
-      aPoster = lastStart + clamp(available * 0.2, 110, 170);
-      posterDur = clamp(available * 0.24, 140, 210);
-      const posterEnd = aPoster + posterDur;
-      const hideLead = nextStart != null ? clamp(available * 0.28, 170, 280) : 420;
-      hideAt = nextStart != null ? nextStart - hideLead : posterEnd + 520;
-      hideAt = Math.min(hideAt, posterEnd + 560);
-      exitDur = clamp(available * 0.2, 110, 190);
-      exitDur = Math.min(exitDur, Math.max(70, hideAt - (posterEnd - 12)));
-      hideAt = nextStart != null ? Math.min(nextStart - 40, hideAt) : hideAt;
+    let hideAt = naturalEnd;
+    if (nextStart == null) {
+      // Final line: rest on the poster, then clear gently.
+      aPoster = lastArrival + clamp(gapAvail * 0.14, 70, 140);
+      posterDur = clamp(gapAvail * 0.2, 170, 260);
+      hideAt = aPoster + posterDur + clamp(gapAvail * 0.48, 520, 900);
+      exitDur = clamp(gapAvail * 0.15, 80, 150);
+    } else if (gapAvail < 260) {
+      // Tight line: no room to pull back to the poster; fade straight out.
+      aPoster = naturalEnd + 80;
+      posterDur = 10;
+      exitDur = clamp(gapAvail * 0.7, 50, 120);
     } else {
-      aPoster = lastStart + available * 0.36;
-      posterDur = clamp(available * 0.2, 60, 110);
-      const posterEnd = aPoster + posterDur;
-      exitDur = clamp(available * 0.24, 70, 130);
-      hideAt = nextStart != null ? Math.min(nextStart - 30, posterEnd + exitDur - 10) : posterEnd + exitDur;
+      aPoster = lastArrival + clamp(gapAvail * 0.14, 55, 120);
+      posterDur = clamp(gapAvail * 0.3, 130, 260);
+      exitDur = clamp(gapAvail * 0.2, 80, 170);
+      const latestPoster = hideAt - exitDur - 30;
+      if (aPoster + posterDur > latestPoster) {
+        posterDur = Math.max(60, latestPoster - aPoster);
+      }
     }
+    const posterEnd = aPoster + posterDur;
     const exitStart = hideAt - exitDur;
 
     const transitions: OrbTransition[] = [];
     if (n > 1) {
       for (let i = 1; i < n; i++) {
-        const gap = (starts[i] ?? 0) - (starts[i - 1] ?? 0);
-        const dur = clamp(gap * 0.72, 120, 200);
-        const a = (starts[i] ?? 0) - gap * 0.22;
+        const arrival = arrivals[i] ?? 0;
+        const gap = Math.max(80, arrival - (arrivals[i - 1] ?? arrival));
+        // Camera is already travelling toward the next word before it appears
+        // and settles exactly as the word lands.
+        const a = arrival - gap * 0.9;
         transitions.push({
           a,
-          b: Math.min(a + dur, aPoster - 20),
+          // The camera settles just before the word's arrival beat so the
+          // incoming word is crisp while the departing one is still ghosting.
+          b: Math.min(arrival - gap * 0.14, aPoster - 10),
           to: focusCams[i]!,
         });
       }
     }
-    transitions.push({ a: aPoster, b: aPoster + posterDur, to: posterCam });
+    transitions.push({ a: aPoster, b: Math.max(aPoster + 1, posterEnd), to: posterCam });
 
     const order = plan.words
       .map((_, i) => i)
@@ -918,7 +1051,8 @@ export function createOrbScene() {
       key,
       plan,
       words,
-      starts,
+      arrivals,
+      spawns,
       focusCams,
       posterCam,
       transitions,
@@ -952,23 +1086,24 @@ export function createOrbScene() {
     const move = raw * raw;
     return {
       ...base,
-      zoom: base.zoom * (1 + 0.26 * move),
-      roll: base.roll + 0.04 * move,
+      zoom: base.zoom * (1 + 0.34 * move),
+      roll: base.roll + 0.05 * move,
     };
   }
 
   function baseGridCamera(timeMs: number, reduced: boolean): Camera {
+    const zoom = gridZoomAt(timeMs);
     if (reduced) {
-      return { yaw: -0.031, pitch: 0.03, roll: -0.022, zoom: 1, panX: 0, panY: 0 };
+      return { yaw: 0.05, pitch: 0.1, roll: 0.02, zoom, panX: 0, panY: 0 };
     }
     const t = timeMs / 1000;
     return {
-      yaw: -0.031 + 0.03 * Math.sin(t * 0.33 + 0.2),
-      pitch: 0.03 + 0.02 * Math.sin(t * 0.29 + 1.0),
-      roll: -0.022 + 0.035 * Math.sin(t * 0.37 + 0.7),
-      zoom: 1 + 0.06 * Math.sin(t * 0.5 + 0.4),
-      panX: 26 * Math.sin(t * 0.31 + 0.3),
-      panY: 20 * Math.cos(t * 0.27 + 0.8),
+      yaw: 0.2 * Math.sin(t * 0.13 + 0.5) + 0.03 * Math.sin(t * 0.31 + 1.7),
+      pitch: 0.11 + 0.045 * Math.sin(t * 0.19 + 1.0),
+      roll: 0.085 * Math.sin(t * 0.17 + 0.4),
+      zoom,
+      panX: 14 * Math.sin(t * 0.19 + 0.2),
+      panY: 10 * Math.cos(t * 0.16 + 0.7),
     };
   }
 
@@ -976,15 +1111,16 @@ export function createOrbScene() {
     const base = baseGridCamera(timeMs, reduced);
     if (reduced) return base;
     const cam = wordCameraAt(rt, timeMs, false);
-    const relZoom = cam.zoom / rt.posterCam.zoom;
-    const relRoll = cam.roll - rt.posterCam.roll;
+    const relZoom = clamp(cam.zoom / rt.posterCam.zoom, 0.7, 4.2);
+    const raw = clamp((timeMs - rt.exitStart) / Math.max(1, rt.exitDur), 0, 1);
+    const exitKick = 1 + 0.1 * raw * raw;
     return {
       yaw: base.yaw,
       pitch: base.pitch,
-      roll: base.roll + relRoll * 0.85,
-      zoom: base.zoom * (1 + (relZoom - 1) * 0.42),
-      panX: base.panX + (cam.panX - rt.posterCam.panX) * 0.8,
-      panY: base.panY + (cam.panY - rt.posterCam.panY) * 0.8,
+      roll: base.roll + (cam.roll - rt.posterCam.roll) * 0.25,
+      zoom: base.zoom * (0.88 + 0.12 * relZoom) * exitKick,
+      panX: base.panX + clamp(cam.panX - rt.posterCam.panX, -260, 260) * 0.26,
+      panY: base.panY + clamp(cam.panY - rt.posterCam.panY, -220, 220) * 0.24,
     };
   }
 
@@ -1021,9 +1157,15 @@ export function createOrbScene() {
       if (closed && drawing && first) path.lineTo(first[0], first[1]);
     };
     for (let m = 0; m < meridianCurves.length; m++) {
+      const lon = gridMeridians[m]!;
+      if (Math.abs(Math.atan2(Math.sin(lon - cam.yaw), Math.cos(lon - cam.yaw))) > 1.58) {
+        continue;
+      }
       trace(meridianCurves[m]!, MERIDIAN_SAMPLES, false);
     }
     for (let pi = 0; pi < parallelCurves.length; pi++) {
+      const lat = gridParallels[pi]!;
+      if (Math.abs(lat - cam.pitch) > 1.72) continue;
       trace(parallelCurves[pi]!, PARALLEL_SAMPLES, true);
     }
 
@@ -1032,12 +1174,15 @@ export function createOrbScene() {
     ctx.globalCompositeOperation = 'multiply';
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    if (blurPx > 0.4) ctx.filter = `blur(${blurPx.toFixed(1)}px)`;
-    ctx.strokeStyle = 'rgba(118, 104, 160, 0.55)';
-    ctx.lineWidth = 4.6 * scale;
+    // Soft violet halo plus a fine slate-indigo core; multiply keeps the
+    // wireframe tinted by the lavender glow instead of painted over it.
+    ctx.filter = `blur(${(2.4 * scale + blurPx * 0.5).toFixed(2)}px)`;
+    ctx.strokeStyle = 'rgba(128, 118, 180, 0.18)';
+    ctx.lineWidth = 5.6 * scale;
     ctx.stroke(path);
-    ctx.strokeStyle = 'rgb(104, 92, 150)';
-    ctx.lineWidth = 1.75 * scale;
+    ctx.filter = `blur(${(0.35 * scale + blurPx * 0.65).toFixed(2)}px)`;
+    ctx.strokeStyle = 'rgba(112, 104, 164, 0.44)';
+    ctx.lineWidth = 2.15 * scale;
     ctx.stroke(path);
     ctx.restore();
   }
@@ -1075,6 +1220,7 @@ export function createOrbScene() {
     rotation: number,
     scale: number,
     alpha: number,
+    blurPx = 0,
   ) {
     if (alpha <= 0.003) return;
     ctx.save();
@@ -1082,6 +1228,7 @@ export function createOrbScene() {
     ctx.translate(x, y);
     ctx.rotate(rotation);
     ctx.scale(scale, scale);
+    if (blurPx > 0.35) ctx.filter = `blur(${blurPx.toFixed(1)}px)`;
     ctx.drawImage(tex.base, -tex.texW / 2, -tex.texH / 2);
     ctx.restore();
   }
@@ -1114,85 +1261,85 @@ export function createOrbScene() {
 
     const rt = ensureLine(frame, w, h, seed, lines);
     const n = rt.plan.words.length;
-    const firstStart = rt.starts[0] ?? frame.line.startMs;
+    const firstVisible = rt.spawns[0] ?? frame.line.startMs;
 
-    if (n === 0 || timeMs < firstStart || timeMs >= rt.hideAt) {
+    if (n === 0 || timeMs < firstVisible || timeMs >= rt.hideAt) {
       drawGrid(ctx, lens, baseGridCamera(timeMs, reduced), 0);
       return frame.line.text;
     }
 
     const cam = wordCameraAt(rt, timeMs, reduced);
-    const prevCam = reduced ? cam : wordCameraAt(rt, timeMs - 33, false);
+    const BLUR_MS = 30;
+    const TRAIL_MS = 50;
+    const prevCam = reduced ? cam : wordCameraAt(rt, timeMs - BLUR_MS, false);
+    const trailCam = reduced ? cam : wordCameraAt(rt, timeMs - TRAIL_MS, false);
     const gridCam = gridCameraAt(rt, timeMs, reduced);
+    const camSpeed = (a: Camera, b: Camera) =>
+      Math.hypot(a.panX - b.panX, a.panY - b.panY) +
+      Math.abs(Math.log(Math.max(0.01, a.zoom) / Math.max(0.01, b.zoom))) * 760 +
+      Math.abs(a.roll - b.roll) * 520;
     let gridBlur = 0;
+    let motionBlur = 0;
+    let trailStrength = 0;
     if (!reduced) {
-      const prevGrid = gridCameraAt(rt, timeMs - 33, false);
-      const delta =
-        Math.hypot(gridCam.panX - prevGrid.panX, gridCam.panY - prevGrid.panY) +
-        Math.abs(gridCam.zoom - prevGrid.zoom) * 1400 +
-        Math.abs(gridCam.roll - prevGrid.roll) * 900;
-      gridBlur = clamp((delta - 8) * 0.055, 0, 11);
+      const prevGrid = gridCameraAt(rt, timeMs - BLUR_MS, false);
+      gridBlur = clamp((camSpeed(gridCam, prevGrid) - 16) * 0.04, 0, 7);
+      motionBlur = clamp((camSpeed(cam, prevCam) - 20) * 0.03, 0, 7.5);
+      trailStrength = clamp((camSpeed(cam, trailCam) - 24) / 210, 0, 1);
     }
     drawGrid(ctx, lens, gridCam, gridBlur);
     if (!showLyrics) return frame.line.text;
 
     const exitRaw = reduced ? 0 : clamp((timeMs - rt.exitStart) / Math.max(1, rt.exitDur), 0, 1);
-    const exitFade = easeInOutCubic(clamp((exitRaw - 0.3) / 0.7, 0, 1));
+    const exitFade = easeInOutCubic(clamp((exitRaw - 0.35) / 0.65, 0, 1));
     const exitMove = exitRaw * exitRaw;
     const pivotX = w / 2;
     const pivotY = h * 0.52;
+    const exitRotRaw = (ms: number) =>
+      clamp((ms - rt.exitStart) / Math.max(1, rt.exitDur), 0, 1) ** 2;
 
     for (const idx of rt.order) {
       const tex = rt.words[idx];
       if (!tex) continue;
       const word = tex.plan;
-      const start = rt.starts[word.index] ?? 0;
-      if (start > timeMs) continue;
-      const age = timeMs - start;
-      const spawnNow = reduced ? 1 : 0.55 + 0.45 * easeOutCubic(clamp(age / 170, 0, 1));
-      const spawnPrev = reduced ? 1 : 0.55 + 0.45 * easeOutCubic(clamp((age - 33) / 170, 0, 1));
+      const spawn = rt.spawns[word.index] ?? 0;
+      if (timeMs < spawn) continue;
+      const age = timeMs - spawn;
+      const spawnAt = (ms: number) =>
+        reduced ? 1 : 0.9 + 0.1 * easeOutCubic(clamp(ms / 150, 0, 1));
+      const rotAt = (ms: number, dir: number) =>
+        word.rotation +
+        (reduced ? 0 : (1 - easeOutCubic(clamp(ms / 170, 0, 1))) * 0.035 * dir) +
+        exitRotRaw(ms + spawn) * 0.055 * dir;
       const dir = word.index % 2 === 0 ? 1 : -1;
-      const enterE = reduced ? 0 : 1 - easeOutCubic(clamp(age / 190, 0, 1));
-      const alphaIn = reduced ? 1 : clamp(age / 28, 0, 1);
+      const rotNow = rotAt(age, dir);
+      const alphaIn = reduced ? 1 : clamp(age / 55, 0, 1);
       const alpha = alphaIn * (1 - exitFade);
       if (alpha <= 0.004) continue;
-      const rotNow = word.rotation + enterE * 0.055 * dir + exitMove * 0.05 * dir;
-      const rotPrev =
-        word.rotation +
-        (reduced ? 0 : 1 - easeOutCubic(clamp((age - 33) / 190, 0, 1))) * 0.055 * dir +
-        (reduced
-          ? 0
-          : clamp((timeMs - 33 - rt.exitStart) / Math.max(1, rt.exitDur), 0, 1) ** 2) *
-          0.05 *
-          dir;
-      const pos = projectWord(cam, pivotX, pivotY, word.x, word.y);
-      const posPrev = projectWord(prevCam, pivotX, pivotY, word.x, word.y);
-      const scale = (cam.zoom * spawnNow) / tex.texScale;
-      const scalePrev = (prevCam.zoom * spawnPrev) / tex.texScale;
 
-      if (!reduced) {
-        const dx = pos[0] - posPrev[0];
-        const dy = pos[1] - posPrev[1];
-        const moving = Math.hypot(dx, dy) > 2 || Math.abs(scalePrev - scale) > tex.texScale * 0.02;
-        if (moving && exitMove < 0.98) {
-          const samples = 9;
-          for (let k = samples; k >= 1; k--) {
-            const f = k / samples;
-            const trailAlpha = alpha * 0.26 * (1 - 0.55 * f);
-            const s = scale + (scalePrev - scale) * f;
-            paintWord(
-              ctx,
-              tex,
-              pos[0] - dx * f,
-              pos[1] - dy * f,
-              rotNow + (rotPrev - rotNow) * f,
-              s,
-              trailAlpha,
-            );
-          }
+      const pos = projectWord(cam, pivotX, pivotY, word.x, word.y);
+      const scale = (cam.zoom * spawnAt(age)) / tex.texScale;
+
+      // Saturated ghost copies smeared back along the camera path. Sampling
+      // the real camera at several past instants gives a curved, continuous
+      // tail; a light blur melts the copies into a single motion streak.
+      if (!reduced && trailStrength > 0.03 && exitMove < 0.98) {
+        const samples = 4;
+        const dt = 7;
+        for (let k = samples; k >= 1; k--) {
+          const gAge = age - k * dt;
+          if (gAge <= 0) continue;
+          const gcam = wordCameraAt(rt, timeMs - k * dt, false);
+          const gpos = projectWord(gcam, pivotX, pivotY, word.x, word.y);
+          const gscale = (gcam.zoom * spawnAt(gAge)) / tex.texScale;
+          const f = k / samples;
+          const gAlpha =
+            alpha * trailStrength * clamp(gAge / 45, 0, 1) * (0.24 - 0.13 * f);
+          if (tex.texW * gscale < 48) continue;
+          paintWord(ctx, tex, gpos[0], gpos[1], rotAt(gAge, dir), gscale, gAlpha, 0.4);
         }
       }
-      paintWord(ctx, tex, pos[0], pos[1], rotNow, scale, alpha);
+      paintWord(ctx, tex, pos[0], pos[1], rotNow, scale, alpha, motionBlur);
     }
 
     return frame.line.text;
@@ -1201,11 +1348,11 @@ export function createOrbScene() {
   return { draw };
 }
 
-// Radians are convenient when reasoning about the grid tilt.
+// Grid shape constants exposed for tests and tuning.
 export const ORB_GRID_TUNING = {
   lonStep: LON_STEP,
   latStep: LAT_STEP,
   latMax: GRID_LAT_MAX,
-  baseFocal: BASE_FOCAL,
-  degrees: DEG,
+  globeLimit: GLOBE_LIMIT,
+  baseCellFrac: BASE_CELL_FRAC,
 } as const;

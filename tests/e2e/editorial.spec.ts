@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-for(const style of ['editorial','daisies','vision','starsV2'] as const) test(`${style} has visible lyrics, its own background, persistence and keyboard picker`,async()=>{
+for(const style of ['editorial','daisies','vision','orb','starsV2'] as const) test(`${style} has visible lyrics, its own background, persistence and keyboard picker`,async()=>{
   const profile=await mkdtemp(path.join(tmpdir(),'afterglow-editorial-'));
   const media=path.join(profile,'media.json');
   const lrc=path.join(profile,'lyrics.lrc');
