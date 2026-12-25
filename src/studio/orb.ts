@@ -1536,10 +1536,13 @@ export function createOrbScene() {
     reduced: boolean,
     showLyrics = true,
   ): string {
+    // Keep the device-pixel transform installed by the canvas host so the
+    // background fills the whole backing store on scaled displays (125%,
+    // 150% Windows scaling), not just the top-left CSS-sized corner.
     ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
+    ctx.filter = 'none';
     paintBackground(ctx, w, h);
     ctx.restore();
 
