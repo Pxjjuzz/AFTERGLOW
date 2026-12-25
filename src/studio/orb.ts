@@ -699,6 +699,9 @@ const GRID_LAT_MAX = 1.48;
 // half-diagonal. Lines compress hard toward the frame edges (as on a globe)
 // while the mapped surface still covers the whole frame at any zoom.
 const GLOBE_LIMIT = 1.25;
+// Fixed barrel curvature while a line is on screen, so the wireframe keeps
+// one stable shape while the shared camera pans, rolls and zooms over it.
+const GLOBE_CURVE = 1.15;
 // On-screen cell width at zoom 1, as a fraction of frame width (1080p: 121px).
 const BASE_CELL_FRAC = 0.112;
 
@@ -1197,7 +1200,7 @@ export function createOrbScene() {
     });
 
     const pivotX = w / 2;
-    const pivotY = h * 0.52;
+    const pivotY = h * 0.53;
     const posterCam: Camera = {
       yaw: 0,
       pitch: 0,
@@ -1408,21 +1411,18 @@ export function createOrbScene() {
   ): Camera {
     const base = baseGridCamera(timeMs, reduced, w, h);
     if (reduced) return base;
+    // The wireframe is parented to the same camera as the words: pan, roll and
+    // zoom all come straight from the word camera, so text and globe travel as
+    // one plate. The power curve maps word zoom into cell zoom (cells grow
+    // slower than glyphs, as on a sphere behind the text).
     const cam = wordCameraAt(rt, timeMs, false);
-    const relZoom = clamp(cam.zoom / rt.posterCam.zoom, 0.7, 4.2);
-    const rawPoster = clamp((timeMs - rt.exitStart) / Math.max(1, rt.exitDur), 0, 1);
-    const exitKick = 1 + 0.1 * rawPoster * rawPoster;
-    const dx = cam.panX - rt.posterCam.panX;
-    const dy = cam.panY - rt.posterCam.panY;
-    // Turn the globe along with the word camera: panning across the poster
-    // spins the sphere and tilts its dome, which sells the depth of the flight.
     return {
-      yaw: clamp(dx * 0.00062, -0.36, 0.36),
-      pitch: clamp(-dy * 0.0005, -0.28, 0.28),
-      roll: base.roll + (cam.roll - rt.posterCam.roll) * 0.7,
-      zoom: base.zoom * (0.84 + 0.16 * relZoom) * exitKick,
-      panX: base.panX + clamp(dx, -520, 520) * 0.22,
-      panY: base.panY + clamp(dy, -560, 560) * 0.22,
+      yaw: 0,
+      pitch: 0,
+      roll: cam.roll,
+      zoom: 1.6 * Math.pow(clamp(cam.zoom, 0.05, 9), 0.48),
+      panX: cam.panX,
+      panY: cam.panY,
     };
   }
 
@@ -1636,7 +1636,7 @@ export function createOrbScene() {
       lens,
       gridCam,
       gridBlur,
-      reduced ? GLOBE_LIMIT : keyedAt(GRID_CURVE_KEYS, timeMs),
+      reduced ? GLOBE_LIMIT : GLOBE_CURVE,
       reduced ? 1 : keyedAt(GRID_INK_KEYS, timeMs),
     );
     if (!showLyrics) return frame.line.text;
@@ -1645,7 +1645,7 @@ export function createOrbScene() {
     const exitFade = easeInOutCubic(clamp((exitRaw - 0.35) / 0.65, 0, 1));
     const exitMove = exitRaw * exitRaw;
     const pivotX = w / 2;
-    const pivotY = h * 0.52;
+    const pivotY = h * 0.53;
     const exitRotRaw = (ms: number) =>
       clamp((ms - rt.exitStart) / Math.max(1, rt.exitDur), 0, 1) ** 2;
 

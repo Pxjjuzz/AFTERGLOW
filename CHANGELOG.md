@@ -5,6 +5,13 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.4] - 2026-12-25
+
+### Fixed
+
+- Orb lyrics and wireframe now share one camera like a null-parented layer: grid pan, roll and zoom are driven directly by the word camera, so text and background travel together instead of sliding over each other.
+- Grid curvature stays fixed while a line is on screen, removing independent background warping during camera moves.
+
 ## [2.8.3] - 2026-12-25
 
 ### Changed
