@@ -5,6 +5,12 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.1] - 2026-12-25
+
+### Changed
+
+- Orb lyric style tuned against the reference clip: keyframed spherical grid poses and zoom pulses, stronger wireframe ink, tighter type, corrected connector and two-letter word casing and palette, cleaner poster crown with edge bleed, and smoother ghost trails.
+
 ## [2.8.0] - 2026-12-25
 
 ### Added

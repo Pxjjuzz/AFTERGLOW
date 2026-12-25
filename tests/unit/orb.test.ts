@@ -122,6 +122,6 @@ describe('orb lyric planning', () => {
   it('registers the orb style and exposes the spherical grid tuning', () => {
     expect(readLook({ lyricStyle: 'orb' }).lyricStyle).toBe('orb');
     expect(ORB_GRID_TUNING.globeLimit).toBeGreaterThan(1);
-    expect(ORB_GRID_TUNING.baseCellFrac).toBeCloseTo(0.098, 5);
+    expect(ORB_GRID_TUNING.baseCellFrac).toBeCloseTo(0.112, 5);
   });
 });
