@@ -66,20 +66,17 @@ describe('orb lyric planning', () => {
     expect(kinds).toEqual(new Set(['maroon', 'ink', 'teal']));
   });
 
-  it('fits the hero and at most four supporting words in the poster frame', () => {
+  it('keeps every supporting word of a normal line in the poster frame', () => {
     const w = 1080;
     const h = 1920;
     const line = plan(['That', 'that', "don't", 'MEaN', 'I', 'aN', 'CaRe'], 5);
     const hero = line.words[line.words.length - 1]!;
     expect(inFrame(hero, w, h)).toBe(true);
+    for (const word of line.words) expect(inFrame(word, w, h)).toBe(true);
     const visibleSupport = line.words.filter(
       (word) => word.role !== 'hero' && inFrame(word, w, h),
     );
-    expect(visibleSupport.length).toBeLessThanOrEqual(4);
-    expect(visibleSupport.length).toBeGreaterThan(0);
-    // Overflow words are parked outside the frame for poster breathing room.
-    const parked = line.words.filter((word) => !inFrame(word, w, h));
-    expect(parked.length).toBe(2);
+    expect(visibleSupport.length).toBe(6);
   });
 
   it('supports one-word lines and short lines without a co-star', () => {

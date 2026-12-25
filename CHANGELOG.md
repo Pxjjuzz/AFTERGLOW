@@ -5,6 +5,16 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.6] - 2026-12-25
+
+### Changed
+
+- Orb camera is translation plus zoom only everywhere: no roll, yaw, pitch, bank, drift, pop or exit spin, including between lines.
+- All lyric words stay upright in the poster, so nothing tilts or rotates on its own.
+- Camera now stops only on key words (hero, costar, second); connector words ride along in the poster, cutting the number of hops per line.
+- Every word in a normal line now sits in the poster crown instead of being parked off frame, so moves stay over visible type and never cross empty space.
+- Motion blur and trail echoes apply only to the focused close-up word; background words stay crisp during a move.
+
 ## [2.8.5] - 2026-12-25
 
 ### Changed
