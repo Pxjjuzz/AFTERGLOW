@@ -1162,11 +1162,12 @@ export function createOrbScene() {
     let arrivals = frame.starts.slice();
     if (!explicit && n > 1) {
       const interval = nextStart != null ? nextStart - lineStart : 2400;
-      // Cadence follows the line's density: shorter lines breathe with wider
-      // beats, crowded lines tighten, and the last word gets extra air.
-      const cadence = clamp((interval * 0.7) / Math.max(1, n - 0.7), 190, 340);
-      const tail = n >= 5 ? 1.18 : 1.12;
-      const first = clamp(cadence * 0.18, 40, 64);
+      // Cadence follows the line's density: shorter lines breathe with wide
+      // beats so the camera has real time to travel between words; crowded
+      // lines tighten, and the last word gets extra air.
+      const cadence = clamp((interval * 0.78) / Math.max(1, n - 0.7), 230, 400);
+      const tail = n >= 5 ? 1.16 : 1.12;
+      const first = clamp(cadence * 0.16, 50, 80);
       arrivals = [lineStart + first];
       for (let i = 1; i < n; i++) {
         const gap = i === n - 1 ? cadence * tail : cadence;
@@ -1192,7 +1193,7 @@ export function createOrbScene() {
       if (i === 0) return lineStart - 20;
       const arrival = arrivals[i] ?? lineStart;
       const gap = Math.max(80, arrival - (arrivals[i - 1] ?? lineStart));
-      return arrival - gap * 0.68;
+      return arrival - gap * 0.86;
     });
 
     const pivotX = w / 2;
@@ -1235,8 +1236,18 @@ export function createOrbScene() {
           : clamp(rawZoom, 1, 6.6);
       focusZooms[i] = zoom;
       const roll = plan.focusRolls[i] ?? 0;
-      const tx = w * (0.5 + (plan.focusJitterX[i] ?? 0) * 0.12);
-      const ty = h * (0.49 + (plan.focusJitterY[i] ?? 0) * 0.07);
+      // Focus targets hop across the frame (left, right, left...) instead of
+      // all parking at centre, so every word change makes the camera travel.
+      // Wide words are clamped back so they stay in frame.
+      const halfWFrac = Math.min(0.48, (word.width * zoom) / w / 2 + 0.025);
+      const halfHFrac = Math.min(0.42, (word.height * zoom) / h / 2 + 0.02);
+      const jx = plan.focusJitterX[i] ?? 0;
+      const jy = plan.focusJitterY[i] ?? 0;
+      const side = i % 2 === 0 ? -1 : 1;
+      const wantTx = 0.5 + side * (0.13 + 0.17 * Math.abs(jx)) + jx * 0.05;
+      const wantTy = 0.49 + jy * 0.17;
+      const tx = w * clamp(wantTx, Math.min(0.5, halfWFrac), Math.max(0.5, 1 - halfWFrac));
+      const ty = h * clamp(wantTy, Math.min(0.5, halfHFrac), Math.max(0.5, 1 - halfHFrac));
       const c = Math.cos(roll);
       const s = Math.sin(roll);
       const dx = (word.x - pivotX) * zoom;
@@ -1296,10 +1307,10 @@ export function createOrbScene() {
         const gap = Math.max(80, arrival - (arrivals[i - 1] ?? arrival));
         // The camera holds on the previous word, then travels toward the next
         // and settles just before its arrival beat so it lands crisp.
-        const a = arrival - gap * 0.68;
+        const a = arrival - gap * 0.9;
         transitions.push({
           a,
-          b: Math.min(arrival - gap * 0.18, aPoster - 10),
+          b: Math.min(arrival - gap * 0.22, aPoster - 12),
           to: focusCams[i]!,
         });
       }
@@ -1344,7 +1355,18 @@ export function createOrbScene() {
     for (const tr of rt.transitions) {
       if (timeMs <= tr.a) return cam;
       if (timeMs < tr.b) {
-        return lerpCamera(cam, tr.to, easeInOutCubic((timeMs - tr.a) / (tr.b - tr.a)));
+        const raw = (timeMs - tr.a) / (tr.b - tr.a);
+        const next = lerpCamera(cam, tr.to, easeInOutCubic(raw));
+        // A small mid-flight pull-back, lift and bank make the hop read as a
+        // camera arcing through space instead of a flat slide.
+        const arc = Math.sin(Math.PI * clamp(raw, 0, 1));
+        const swing = clamp((tr.to.panX - cam.panX) / 900, -1, 1);
+        next.zoom *= 1 - 0.09 * arc;
+        next.roll += swing * 0.055 * arc;
+        next.yaw += swing * 0.035 * arc;
+        next.pitch += 0.022 * arc;
+        next.panY += 14 * arc;
+        return next;
       }
       cam = tr.to;
     }
@@ -1389,14 +1411,18 @@ export function createOrbScene() {
     const cam = wordCameraAt(rt, timeMs, false);
     const relZoom = clamp(cam.zoom / rt.posterCam.zoom, 0.7, 4.2);
     const rawPoster = clamp((timeMs - rt.exitStart) / Math.max(1, rt.exitDur), 0, 1);
-    const exitKick = 1 + 0.08 * rawPoster * rawPoster;
+    const exitKick = 1 + 0.1 * rawPoster * rawPoster;
+    const dx = cam.panX - rt.posterCam.panX;
+    const dy = cam.panY - rt.posterCam.panY;
+    // Turn the globe along with the word camera: panning across the poster
+    // spins the sphere and tilts its dome, which sells the depth of the flight.
     return {
-      yaw: 0,
-      pitch: 0,
-      roll: base.roll + (cam.roll - rt.posterCam.roll) * 0.22,
-      zoom: base.zoom * (0.94 + 0.06 * relZoom) * exitKick,
-      panX: base.panX + clamp(cam.panX - rt.posterCam.panX, -260, 260) * 0.06,
-      panY: base.panY + clamp(cam.panY - rt.posterCam.panY, -220, 220) * 0.06,
+      yaw: clamp(dx * 0.00062, -0.36, 0.36),
+      pitch: clamp(-dy * 0.0005, -0.28, 0.28),
+      roll: base.roll + (cam.roll - rt.posterCam.roll) * 0.7,
+      zoom: base.zoom * (0.84 + 0.16 * relZoom) * exitKick,
+      panX: base.panX + clamp(dx, -520, 520) * 0.22,
+      panY: base.panY + clamp(dy, -560, 560) * 0.22,
     };
   }
 
@@ -1514,6 +1540,7 @@ export function createOrbScene() {
     scale: number,
     alpha: number,
     blurPx = 0,
+    tiltY = 0,
   ) {
     if (alpha <= 0.003) return;
     ctx.save();
@@ -1521,6 +1548,13 @@ export function createOrbScene() {
     ctx.translate(x, y);
     ctx.rotate(rotation);
     ctx.scale(scale, scale);
+    if (Math.abs(tiltY) > 0.002) {
+      // Foreshorten the word as the camera swings past, with a slight vertical
+      // shear standing in for perspective keystone.
+      const c = Math.cos(tiltY);
+      const s = Math.sin(tiltY);
+      ctx.transform(c, s * 0.22, 0, 1, 0, 0);
+    }
     if (blurPx > 0.35) ctx.filter = `blur(${blurPx.toFixed(1)}px)`;
     ctx.drawImage(tex.base, -tex.texW / 2, -tex.texH / 2);
     ctx.restore();
@@ -1636,14 +1670,18 @@ export function createOrbScene() {
 
       const pos = projectWord(cam, pivotX, pivotY, word.x, word.y);
       const scale = (cam.zoom * spawnAt(age)) / tex.texScale;
+      // Words tilt gently against the camera's swing so their plane appears to
+      // turn in depth while the camera travels.
+      const swingYaw = clamp((cam.panX - prevCam.panX) * 0.0011, -0.3, 0.3);
+      const tiltNow = reduced ? 0 : -(cam.yaw - prevCam.yaw) * 3.2 - swingYaw * 0.5;
 
       // Saturated ghost copies smeared back along the camera path. Sampling
       // the real camera at several past instants gives a curved, continuous
       // tail; a light blur melts the copies into a single motion streak.
       if (!reduced && trailStrength > 0.05 && exitMove < 0.98) {
-        const samples = 4;
-        const dt = 6;
-        const ghostBlur = 2.2 + motionBlur * 0.45;
+        const samples = 7;
+        const dt = 4.5;
+        const ghostBlur = 2.4 + motionBlur * 0.55;
         for (let k = samples; k >= 1; k--) {
           const gAge = age - k * dt;
           if (gAge <= 0) continue;
@@ -1654,12 +1692,12 @@ export function createOrbScene() {
           const gscale = (gcam.zoom * spawnAt(age)) / tex.texScale;
           const f = k / samples;
           const gAlpha =
-            alpha * trailStrength * clamp(gAge / 60, 0, 1) * (0.11 - 0.055 * f);
+            alpha * trailStrength * clamp(gAge / 60, 0, 1) * (0.1 - 0.05 * f);
           if (tex.texW * gscale < 48) continue;
-          paintWord(ctx, tex, gpos[0], gpos[1], rotNow, gscale, gAlpha, ghostBlur);
+          paintWord(ctx, tex, gpos[0], gpos[1], rotNow, gscale, gAlpha, ghostBlur, tiltNow);
         }
       }
-      paintWord(ctx, tex, pos[0], pos[1], rotNow, scale, alpha, motionBlur);
+      paintWord(ctx, tex, pos[0], pos[1], rotNow, scale, alpha, motionBlur, tiltNow);
     }
 
     return frame.line.text;
