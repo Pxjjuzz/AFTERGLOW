@@ -698,10 +698,11 @@ const GRID_LAT_MAX = 1.48;
 // through a barrel map whose screen radius saturates at GLOBE_LIMIT times the
 // half-diagonal. Lines compress hard toward the frame edges (as on a globe)
 // while the mapped surface still covers the whole frame at any zoom.
-const GLOBE_LIMIT = 1.25;
-// Fixed barrel curvature while a line is on screen, so the wireframe keeps
-// one stable shape while the shared camera pans, rolls and zooms over it.
-const GLOBE_CURVE = 1.15;
+// The wireframe is a huge, nearly flat sphere: the radial barrel saturates only
+// far past the frame corners so grid lines bow just slightly and text printed
+// on the surface curves by the same small amount.
+const GLOBE_LIMIT = 4.5;
+const GLOBE_CURVE = GLOBE_LIMIT;
 // On-screen cell width at zoom 1, as a fraction of frame width (1080p: 121px).
 const BASE_CELL_FRAC = 0.112;
 
@@ -999,25 +1000,14 @@ function lerpCamera(a: Camera, b: Camera, t: number): Camera {
   };
 }
 
-// Screen position of a planar poster point under a camera.
-function projectWord(cam: Camera, cx: number, cy: number, wx: number, wy: number): [number, number] {
-  const dx = wx - cx;
-  const dy = wy - cy;
-  const c = Math.cos(cam.roll);
-  const s = Math.sin(cam.roll);
-  const rx = dx * c - dy * s;
-  const ry = dx * s + dy * c;
-  return [cx + cam.zoom * rx + cam.panX, cy + cam.zoom * ry + cam.panY];
-}
-
 // Slow breathing motion so held posters and blank grids never look frozen.
 function withDrift(cam: Camera, timeMs: number): Camera {
   const t = timeMs / 1000;
   return {
-    yaw: cam.yaw + 0.004 * Math.sin(t * 0.23 + 0.4),
-    pitch: cam.pitch + 0.003 * Math.sin(t * 0.31 + 1.1),
-    roll: cam.roll + 0.005 * Math.sin(t * 0.21 + 0.6),
-    zoom: cam.zoom * (1 + 0.007 * Math.sin(t * 0.47 + 0.2)),
+    yaw: 0,
+    pitch: 0,
+    roll: 0,
+    zoom: cam.zoom * (1 + 0.006 * Math.sin(t * 0.47 + 0.2)),
     panX: cam.panX + 5 * Math.sin(t * 0.29 + 0.2),
     panY: cam.panY + 4 * Math.cos(t * 0.23 + 0.9),
   };
@@ -1204,7 +1194,7 @@ export function createOrbScene() {
     const posterCam: Camera = {
       yaw: 0,
       pitch: 0,
-      roll: plan.posterRoll,
+      roll: 0,
       zoom: 1,
       panX: plan.posterPanX,
       panY: plan.posterPanY,
@@ -1238,7 +1228,7 @@ export function createOrbScene() {
           ? clamp(rawZoom, 1, 1.12)
           : clamp(rawZoom, 1, 6.6);
       focusZooms[i] = zoom;
-      const roll = plan.focusRolls[i] ?? 0;
+      const roll = 0;
       // Focus targets hop across the frame (left, right, left...) instead of
       // all parking at centre, so every word change makes the camera travel.
       // Wide words are clamped back so they stay in frame.
@@ -1360,15 +1350,10 @@ export function createOrbScene() {
       if (timeMs < tr.b) {
         const raw = (timeMs - tr.a) / (tr.b - tr.a);
         const next = lerpCamera(cam, tr.to, easeInOutCubic(raw));
-        // A small mid-flight pull-back, lift and bank make the hop read as a
-        // camera arcing through space instead of a flat slide.
+        // Translation only: a shallow pull-back mid-hop keeps the slide from
+        // feeling mechanical without rotating the camera.
         const arc = Math.sin(Math.PI * clamp(raw, 0, 1));
-        const swing = clamp((tr.to.panX - cam.panX) / 900, -1, 1);
-        next.zoom *= 1 - 0.09 * arc;
-        next.roll += swing * 0.055 * arc;
-        next.yaw += swing * 0.035 * arc;
-        next.pitch += 0.022 * arc;
-        next.panY += 14 * arc;
+        next.zoom *= 1 - 0.05 * arc;
         return next;
       }
       cam = tr.to;
@@ -1385,7 +1370,6 @@ export function createOrbScene() {
     return {
       ...base,
       zoom: base.zoom * (1 + 0.34 * move),
-      roll: base.roll + 0.05 * move,
     };
   }
 
@@ -1419,8 +1403,8 @@ export function createOrbScene() {
     return {
       yaw: 0,
       pitch: 0,
-      roll: cam.roll,
-      zoom: 1.6 * Math.pow(clamp(cam.zoom, 0.05, 9), 0.48),
+      roll: 0,
+      zoom: 2.05 * Math.pow(clamp(cam.zoom, 0.05, 9), 0.3),
       panX: cam.panX,
       panY: cam.panY,
     };
@@ -1531,32 +1515,72 @@ export function createOrbScene() {
     ctx.fillRect(0, 0, w, h);
   }
 
-  function paintWord(
+  // Draws a word as if printed directly on the globe surface. The radial
+  // barrel map used by the wireframe (r = L * (1 - exp(-s / L)) around the
+  // flat point) is applied to every texture strip with its local Jacobian, so
+  // glyphs bend and foreshorten exactly like the grid lines underneath them.
+  function paintWordOnGlobe(
     ctx: CanvasRenderingContext2D,
     tex: OrbWordRuntime,
-    x: number,
-    y: number,
+    cam: Camera,
+    pivotX: number,
+    pivotY: number,
+    wx: number,
+    wy: number,
     rotation: number,
-    scale: number,
+    spawnScale: number,
     alpha: number,
-    blurPx = 0,
-    tiltY = 0,
+    blurPx: number,
+    L: number,
+    maxStrips: number,
   ) {
     if (alpha <= 0.003) return;
+    const flatX = pivotX + cam.panX;
+    const flatY = pivotY + cam.panY;
+    const scale = (cam.zoom * spawnScale) / tex.texScale;
+    const cosR = Math.cos(rotation);
+    const sinR = Math.sin(rotation);
+    const baseFx = cam.zoom * (wx - pivotX);
+    const baseFy = cam.zoom * (wy - pivotY);
+    const mapPoint = (lx: number, ly: number): [number, number, number, number, number, number] => {
+      const fx = baseFx + scale * (lx * cosR - ly * sinR);
+      const fy = baseFy + scale * (lx * sinR + ly * cosR);
+      const rho = Math.hypot(fx, fy);
+      const r = L * (1 - Math.exp(-rho / L));
+      const k = rho > 1e-4 ? r / rho : 1;
+      const sx = flatX + fx * k;
+      const sy = flatY + fy * k;
+      // Radial Jacobian of the barrel map in flat-screen space.
+      const dr = Math.exp(-rho / L);
+      const nx = rho > 1e-4 ? fx / rho : 1;
+      const ny = rho > 1e-4 ? fy / rho : 0;
+      const nxx = nx * nx;
+      const nyy = ny * ny;
+      const j00 = dr * nxx + k * (1 - nxx);
+      const j01 = (dr - k) * nx * ny;
+      const j11 = dr * nyy + k * (1 - nyy);
+      const a = j00 * scale * cosR + j01 * scale * sinR;
+      const b = j01 * scale * cosR + j11 * scale * sinR;
+      const c = -j00 * scale * sinR + j01 * scale * cosR;
+      const d = -j01 * scale * sinR + j11 * scale * cosR;
+      return [sx, sy, a, b, c, d];
+    };
+    const strips = Math.max(4, Math.min(maxStrips, Math.ceil(tex.texW / 56)));
+    const stripW = tex.texW / strips;
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.translate(x, y);
-    ctx.rotate(rotation);
-    ctx.scale(scale, scale);
-    if (Math.abs(tiltY) > 0.002) {
-      // Foreshorten the word as the camera swings past, with a slight vertical
-      // shear standing in for perspective keystone.
-      const c = Math.cos(tiltY);
-      const s = Math.sin(tiltY);
-      ctx.transform(c, s * 0.22, 0, 1, 0, 0);
-    }
     if (blurPx > 0.35) ctx.filter = `blur(${blurPx.toFixed(1)}px)`;
-    ctx.drawImage(tex.base, -tex.texW / 2, -tex.texH / 2);
+    for (let s = 0; s < strips; s++) {
+      const sx = s * stripW;
+      const sw = Math.min(tex.texW - sx, stripW + 1);
+      if (sw <= 0) continue;
+      const lxm = sx + stripW / 2 - tex.texW / 2;
+      const [px, py, a, b, c, d] = mapPoint(lxm, 0);
+      ctx.save();
+      ctx.transform(a, b, c, d, px - a * lxm, py - b * lxm);
+      ctx.drawImage(tex.base, sx, 0, sw, tex.texH, sx - tex.texW / 2, -tex.texH / 2, sw, tex.texH);
+      ctx.restore();
+    }
     ctx.restore();
   }
 
@@ -1668,36 +1692,56 @@ export function createOrbScene() {
       const alpha = alphaIn * (1 - exitFade);
       if (alpha <= 0.004) continue;
 
-      const pos = projectWord(cam, pivotX, pivotY, word.x, word.y);
-      const scale = (cam.zoom * spawnAt(age)) / tex.texScale;
-      // Words tilt gently against the camera's swing so their plane appears to
-      // turn in depth while the camera travels.
-      const swingYaw = clamp((cam.panX - prevCam.panX) * 0.0011, -0.3, 0.3);
-      const tiltNow = reduced ? 0 : -(cam.yaw - prevCam.yaw) * 3.2 - swingYaw * 0.5;
+      const globeL = lens.limit;
 
       // Saturated ghost copies smeared back along the camera path. Sampling
       // the real camera at several past instants gives a curved, continuous
       // tail; a light blur melts the copies into a single motion streak.
       if (!reduced && trailStrength > 0.05 && exitMove < 0.98) {
-        const samples = 7;
-        const dt = 4.5;
-        const ghostBlur = 2.4 + motionBlur * 0.55;
+        const samples = 4;
+        const dt = 6;
+        const ghostBlur = 2 + motionBlur * 0.5;
         for (let k = samples; k >= 1; k--) {
           const gAge = age - k * dt;
           if (gAge <= 0) continue;
           const gcam = wordCameraAt(rt, timeMs - k * dt, false);
-          const gpos = projectWord(gcam, pivotX, pivotY, word.x, word.y);
-          // Ghosts reuse the current spawn pose so the trail records only the
-          // camera's travel, never a staircase of the spawn rise.
           const gscale = (gcam.zoom * spawnAt(age)) / tex.texScale;
           const f = k / samples;
           const gAlpha =
-            alpha * trailStrength * clamp(gAge / 60, 0, 1) * (0.1 - 0.05 * f);
+            alpha * trailStrength * clamp(gAge / 60, 0, 1) * (0.11 - 0.05 * f);
           if (tex.texW * gscale < 48) continue;
-          paintWord(ctx, tex, gpos[0], gpos[1], rotNow, gscale, gAlpha, ghostBlur, tiltNow);
+          paintWordOnGlobe(
+            ctx,
+            tex,
+            gcam,
+            pivotX,
+            pivotY,
+            word.x,
+            word.y,
+            rotNow,
+            spawnAt(age),
+            gAlpha,
+            ghostBlur,
+            globeL,
+            5,
+          );
         }
       }
-      paintWord(ctx, tex, pos[0], pos[1], rotNow, scale, alpha, motionBlur, tiltNow);
+      paintWordOnGlobe(
+        ctx,
+        tex,
+        cam,
+        pivotX,
+        pivotY,
+        word.x,
+        word.y,
+        rotNow,
+        spawnAt(age),
+        alpha,
+        motionBlur,
+        globeL,
+        18,
+      );
     }
 
     return frame.line.text;
