@@ -42,6 +42,29 @@ for(const style of ['editorial','daisies','vision','orb','cutout','starsV2'] as 
     await page.reload();
     await expect(page.getByTestId(style+'-lyrics')).toBeVisible();
     await expect(page.getByTestId('active-lyric')).toHaveText('tumse karta hoon pyaar');
+    if(style==='cutout') {
+      const canvas=page.getByTestId('cutout-lyrics');
+      const counts=await canvas.evaluate(async el=>{
+        const c=el as HTMLCanvasElement;
+        const ctx=c.getContext('2d')!;
+        const fill=ctx.fillRect;
+        let calls=0;
+        ctx.fillRect=(...args)=>{calls++;fill.apply(ctx,args);};
+        const wait=()=>new Promise(resolve=>setTimeout(resolve,250));
+        try {
+          await wait();
+          const idle=calls;
+          c.style.width='75%';
+          await wait();
+          return {idle,afterResize:calls};
+        } finally {
+          c.style.removeProperty('width');
+          ctx.fillRect=fill;
+        }
+      });
+      expect(counts.idle).toBe(0);
+      expect(counts.afterResize).toBeGreaterThan(0);
+    }
     if(style==='starsV2') {
       const canvas=page.getByTestId('starsV2-lyrics');
       const capture=async(position:number,name:string)=>{
