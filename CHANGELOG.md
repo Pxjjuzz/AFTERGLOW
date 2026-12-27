@@ -5,6 +5,22 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.10.0] - 2026-12-27
+
+### Added
+
+- Cutout uses 16 original generated stickers. English, Hindi and romanized Hindi keywords select artwork for love, heartbreak, storms, night, time, music and travel.
+
+### Fixed
+
+- Reduced motion keeps the travel and warning compositions in view.
+
+## [2.9.0] - 2026-12-27
+
+### Added
+
+- Cutout pairs timed headlines with paper cutouts, moving punctuation and a red and gold spiral. Choose it in Lyrics type or Customize. Reduced motion keeps the compositions still.
+
 ## [2.8.10] - 2026-12-27
 
 ### Fixed
