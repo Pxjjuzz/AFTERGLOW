@@ -4,6 +4,7 @@ import {
   ORB_GRID_TUNING,
   ORB_PALETTE,
   orbCaseText,
+  orbCamera,
   planOrbLine,
   type OrbWordPlan,
 } from '@/studio/orb';
@@ -26,6 +27,18 @@ function inFrame(word: OrbWordPlan, w: number, h: number) {
 }
 
 describe('orb lyric planning', () => {
+  it('tracks word cues, pulls back, and replays the same camera on a seek', () => {
+    const line = plan(['Light','in','motion']);
+    const camera = (t:number,reduced=false) =>
+      orbCamera(line,[0,500,920],2000,t,1080,1920,reduced);
+    const close = camera(690);
+    expect(Math.abs(close.x-line.words[1]!.x)*close.zoom).toBeLessThan(55);
+    expect(close.zoom).toBeGreaterThan(camera(1680).zoom);
+    expect(camera(1960).x).toBeLessThan(camera(1680).x);
+    expect(camera(690)).toEqual(close);
+    expect(camera(690,true)).toEqual(camera(1960,true));
+  });
+
   it('is deterministic for the same line and seed', () => {
     const words = ['I', 'Was', 'at', 'There', 'On', 'The', 'ROaD'];
     expect(plan(words)).toEqual(plan(words));

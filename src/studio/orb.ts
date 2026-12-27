@@ -8,9 +8,9 @@ export type OrbRole = 'hero' | 'costar' | 'second' | 'support';
 
 export const ORB_FONT_STACK = '"SF Pro Display", "Inter", sans-serif';
 
-// Glyph widths track the reference closely: a slightly condensed heavy face
+// Glyph widths track the reference closely: a broad heavy face
 // gives the tall, tight letterforms seen in the reference frames.
-const WORD_XSCALE = 0.9;
+const WORD_XSCALE = 1.02;
 
 // Sampled from the reference frames: very dark burgundy, midnight ink with an
 // indigo lean, and a saturated blue-green accent.
@@ -439,7 +439,7 @@ export function planOrbLine(
   const others = entries.filter((entry) => entry.role !== 'hero');
 
   const heroBox = placed[0] ?? null;
-  const gap = unit * 0.008;
+  const gap = unit * 0.023;
   // Margin a word needs around itself so neighbours never touch.
   const clearance = (box: Box, other: Box) => overlaps(box, other, gap);
   // Words are laid down in lyric order and never overlap. If the next slot is
@@ -450,7 +450,8 @@ export function planOrbLine(
     const [sx, sy] = POSTER_SLOTS[slotIndex]!;
     const x = sx * w + (rng() - 0.5) * w * 0.025;
     const y = sy * h + (rng() - 0.5) * h * 0.016;
-    const box = rotatedBox(x, y, entry.width, entry.height, 0);
+    // Reserve room for the local tilt even when the camera pulls back.
+    const box = rotatedBox(x, y, entry.width, entry.height, .125);
     if (!fitsPoster(box, w, h, false)) return null;
     if (heroBox && clearance(box, heroBox)) return null;
     for (const other of placed) {
@@ -529,117 +530,73 @@ export function planOrbLine(
 // Globe grid + camera
 // ---------------------------------------------------------------------------
 
-const TAU = Math.PI * 2;
-const LON_STEP = 0.062;
-const LAT_STEP = 0.062;
-const GRID_LAT_MAX = 1.48;
-// The wireframe reads as a close-up sphere: angular grid directions are bent
-// through a barrel map whose screen radius saturates at GLOBE_LIMIT times the
-// half-diagonal. Lines compress hard toward the frame edges (as on a globe)
-// while the mapped surface still covers the whole frame at any zoom.
-// The wireframe is a huge, nearly flat sphere: the radial barrel saturates only
-// far past the frame corners so grid lines bow just slightly and text printed
-// on the surface curves by the same small amount.
-const GLOBE_LIMIT = 4.5;
-const GLOBE_CURVE = GLOBE_LIMIT;
-// On-screen cell width at zoom 1, as a fraction of frame width (1080p: 121px).
-const BASE_CELL_FRAC = 0.112;
-
-// The piece is a still image: the globe sits at one fixed zoom with its flat
-// point low and slightly right of centre, matching the reference posters.
-const STILL_GRID_ZOOM = 1.28;
-const STILL_GRID_PAN_X = 0.52;
-const STILL_GRID_PAN_Y = 0.55;
-const STILL_GRID_INK = 0.6;
-
-
-function spherePoint(lon: number, lat: number): [number, number, number] {
-  const cl = Math.cos(lat);
-  return [cl * Math.sin(lon), Math.sin(lat), cl * Math.cos(lon)];
-}
-
-interface Lens {
-  w: number;
-  h: number;
-  cx: number;
-  gy: number;
-  radius: number;
-  limit: number;
-  baseCell: number;
-}
-
-function makeLens(w: number, h: number): Lens {
-  const radius = Math.hypot(w / 2, h / 2);
-  return {
-    w,
-    h,
-    cx: w / 2,
-    gy: h * 0.53,
-    radius,
-    limit: radius * GLOBE_LIMIT,
-    baseCell: w * BASE_CELL_FRAC,
-  };
-}
+const GLOBE_LIMIT = 1.82;
+const BASE_CELL_FRAC = .112;
 
 interface Camera {
-  yaw: number;
-  pitch: number;
-  roll: number;
+  x: number;
+  y: number;
   zoom: number;
-  panX: number;
-  panY: number;
+  roll: number;
 }
 
-interface Projector {
-  cy: number;
-  sy: number;
-  cp: number;
-  sp: number;
-  cr: number;
-  sr: number;
-  cx: number;
-  gy: number;
-  limit: number;
-  lambda: number;
-}
+const ease = (x: number) => {
+  const t = clamp(x, 0, 1);
+  return t * t * (3 - 2 * t);
+};
 
-const MAX_VIEW_ANGLE = 1.48;
-
-function makeProjector(lens: Lens, cam: Camera): Projector {
-  const zoom = Math.max(0.01, cam.zoom);
+function blend(a: Camera, b: Camera, t: number): Camera {
   return {
-    cy: Math.cos(cam.yaw),
-    sy: Math.sin(cam.yaw),
-    cp: Math.cos(cam.pitch),
-    sp: Math.sin(cam.pitch),
-    cr: Math.cos(cam.roll),
-    sr: Math.sin(cam.roll),
-    cx: lens.cx + cam.panX,
-    gy: lens.gy + cam.panY,
-    limit: lens.limit,
-    lambda: (lens.limit * LON_STEP) / (lens.baseCell * zoom),
+    x: a.x + (b.x - a.x) * t,
+    y: a.y + (b.y - a.y) * t,
+    zoom: a.zoom * Math.pow(b.zoom / a.zoom, t),
+    roll: a.roll + (b.roll - a.roll) * t,
   };
 }
 
-function projectPoint(p: Projector, x: number, y: number, z: number): [number, number] | null {
-  const x1 = x * p.cy - z * p.sy;
-  const z1 = x * p.sy + z * p.cy;
-  const y2 = y * p.cp - z1 * p.sp;
-  const z2 = y * p.sp + z1 * p.cp;
-  const theta = Math.acos(clamp(z2, -1, 1));
-  if (theta > MAX_VIEW_ANGLE) return null;
-  const x3 = x1 * p.cr - y2 * p.sr;
-  const y3 = x1 * p.sr + y2 * p.cr;
-  const sin = Math.hypot(x3, y3);
-  const r = p.limit * (1 - Math.exp(-theta / p.lambda));
-  const k = sin > 1e-6 ? r / sin : 0;
-  return [p.cx + x3 * k, p.gy - y3 * k];
+// A camera path in the same surface coordinates as the typeset words.
+// Sample it directly at any song time, including the shutter interval.
+export function orbCamera(plan: OrbLinePlan, starts: number[], end: number,
+  time: number, w: number, h: number, reduced: boolean): Camera {
+  const poster = {x: w / 2, y: h * .51, zoom: 1, roll: 0};
+  if (reduced || !starts.length) return poster;
+  const span = Math.min(w, h * 1.32);
+  const focus = (i: number): Camera => {
+    const word = plan.words[i]!;
+    const zoom = clamp(Math.min(
+      span * plan.focusWidth[i]! * 1.22 / word.width,
+      span * .43 / word.fontSize,
+    ), .88, 5.2);
+    return {
+      x: word.x + plan.focusJitterX[i]! * span * .045 / zoom,
+      y: word.y + plan.focusJitterY[i]! * span * .035 / zoom,
+      zoom,
+      roll: plan.focusRolls[i]! * .52,
+    };
+  };
+  const first = focus(0);
+  let camera = blend({...first, x:first.x + span * .13, zoom:first.zoom * 1.38},
+    first, ease((time - starts[0]! + 35) / 205));
+  for (let i=1; i<starts.length; i++) {
+    const cue = starts[i]!;
+    const duration = Math.min(330, (cue - starts[i-1]!) * .93);
+    if (time < cue - duration * .61) break;
+    const t = ease((time - cue) / Math.max(1,duration) + .61);
+    camera = blend(camera,focus(i),t);
+    camera.zoom *= 1 - .19 * Math.sin(Math.PI*t);
+  }
+  // Let longer vowels breathe between the fast camera moves.
+  const phase = (time-starts[0]!)/610;
+  camera.zoom *= 1 + .047*Math.sin(phase);
+  camera.y += span*.025*Math.sin(phase*1.6)/camera.zoom;
+  const last = starts.at(-1)!;
+  const tail = Math.max(1,end-last);
+  camera = blend(camera,poster,ease((time-last-tail*.10)/Math.min(510,tail*.54)));
+  const sweep = ease(1-(end-time)/Math.min(195,tail*.32));
+  camera.x -= span * .97 * sweep;
+  camera.zoom *= 1 + .43 * sweep;
+  return camera;
 }
-
-const easeInOutCubic = (x: number) => {
-  const t = clamp(x, 0, 1);
-  return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
-};
 
 interface OrbWordRuntime {
   plan: OrbWordPlan;
@@ -653,49 +610,7 @@ interface OrbLineRuntime {
   key: string;
   plan: OrbLinePlan;
   words: OrbWordRuntime[];
-  arrivals: number[];
-  spawns: number[];
-  camera: Camera;
-  order: number[];
-  exitStart: number;
-  exitDur: number;
-  hideAt: number;
 }
-
-interface OrbSceneState {
-  runtime: OrbLineRuntime | null;
-  measureCanvas: HTMLCanvasElement | null;
-}
-
-const gridMeridians: number[] = [];
-for (let k = -50; k <= 50; k++) gridMeridians.push(k * LON_STEP);
-const gridParallels: number[] = [];
-for (let k = -23; k <= 23; k++) gridParallels.push(k * LAT_STEP);
-
-const MERIDIAN_SAMPLES = 81;
-const PARALLEL_SAMPLES = 161;
-const meridianCurves = gridMeridians.map((lon) => {
-  const pts = new Float32Array(MERIDIAN_SAMPLES * 3);
-  for (let i = 0; i < MERIDIAN_SAMPLES; i++) {
-    const lat = -GRID_LAT_MAX + ((2 * GRID_LAT_MAX) / (MERIDIAN_SAMPLES - 1)) * i;
-    const pt = spherePoint(lon, lat);
-    pts[i * 3] = pt[0];
-    pts[i * 3 + 1] = pt[1];
-    pts[i * 3 + 2] = pt[2];
-  }
-  return pts;
-});
-const parallelCurves = gridParallels.map((lat) => {
-  const pts = new Float32Array(PARALLEL_SAMPLES * 3);
-  for (let i = 0; i < PARALLEL_SAMPLES; i++) {
-    const lon = -Math.PI + (TAU * i) / (PARALLEL_SAMPLES - 1);
-    const pt = spherePoint(lon, lat);
-    pts[i * 3] = pt[0];
-    pts[i * 3 + 1] = pt[1];
-    pts[i * 3 + 2] = pt[2];
-  }
-  return pts;
-});
 
 function buildWordRuntime(
   plan: OrbLinePlan,
@@ -740,223 +655,61 @@ function buildWordRuntime(
 }
 
 export function createOrbScene() {
-  const state: OrbSceneState = {
-    runtime: null,
-    measureCanvas: null,
-  };
+  let runtime: OrbLineRuntime | undefined;
+  const measureCanvas=document.createElement('canvas');
+  const probe=measureCanvas.getContext('2d')!;
 
-  function ensureLine(
-    frame: NonNullable<ReturnType<typeof editorialFrame>>,
-    w: number,
-    h: number,
-    seed: number,
-    lines: LyricLine[],
-  ): OrbLineRuntime {
-    const key = `${frame.index}|${frame.line.text}|${frame.line.words.join('\u0001')}|${w}x${h}|${seed}`;
-    if (state.runtime && state.runtime.key === key) return state.runtime;
-    state.measureCanvas ??= document.createElement('canvas');
-    const probe = state.measureCanvas.getContext('2d')!;
+  function ensureLine(frame: NonNullable<ReturnType<typeof editorialFrame>>,
+    w:number,h:number,seed:number):OrbLineRuntime {
+    const key=[frame.index,w,h,seed].join('/');
+    if(runtime?.key===key)return runtime;
     const measure: OrbMeasure = (text, weight) => {
       probe.font = `${weight} 100px ${ORB_FONT_STACK}`;
       return probe.measureText(text).width;
     };
-    const plan = planOrbLine(frame.line.words, frame.index, w, h, seed, measure);
-    const n = plan.words.length;
-    const lineStart = frame.line.startMs;
-    const nextStart = lines[frame.index + 1]?.startMs ?? null;
-
-    // Word timing: explicit stamps are honoured; otherwise each word gets a
-    // roughly quarter-second beat, stretched slightly for longer lines and
-    // compressed when the line has many words or little room.
-    const explicit = frame.line.wordTimings.some(
-      (timing) => typeof timing?.startMs === 'number',
-    );
-    let arrivals = frame.starts.slice();
-    if (!explicit && n > 1) {
-      const interval = nextStart != null ? nextStart - lineStart : 2400;
-      // Cadence follows the line's density: shorter lines breathe with wide
-      // beats so the camera has real time to travel between words; crowded
-      // lines tighten, and the last word gets extra air.
-      const cadence = clamp((interval * 0.78) / Math.max(1, n - 0.7), 230, 400);
-      const tail = n >= 5 ? 1.16 : 1.12;
-      const first = clamp(cadence * 0.16, 50, 80);
-      arrivals = [lineStart + first];
-      for (let i = 1; i < n; i++) {
-        const gap = i === n - 1 ? cadence * tail : cadence;
-        arrivals.push(arrivals[i - 1]! + gap);
-      }
-      if (nextStart != null) {
-        const latest = nextStart - 200;
-        const last = arrivals[arrivals.length - 1]!;
-        if (last > latest) {
-          const k = (latest - lineStart - first) / Math.max(1, last - lineStart - first);
-          arrivals = arrivals.map((ms) => lineStart + first + (ms - lineStart - first) * k);
-        }
-      }
+    const width=Math.min(w,h*1.32);
+    const height=Math.min(h,width*1.35);
+    const plan=planOrbLine(frame.line.words,frame.index,width,height,seed,measure);
+    for(const word of plan.words){
+      word.x+=(w-width)/2;
+      word.y+=(h-height)/2;
     }
-    if (n === 1) {
-      arrivals[0] = lineStart;
-    } else if (n > 1) {
-      arrivals[0] = clamp(arrivals[0] ?? lineStart, lineStart, lineStart + 160);
-    }
-    // A word fades in shortly after the camera starts travelling toward it so
-    // it is already visible through the hop and crisp when it arrives.
-    const spawns = plan.words.map((_, i) => {
-      if (i === 0) return lineStart - 20;
-      const arrival = arrivals[i] ?? lineStart;
-      const gap = Math.max(80, arrival - (arrivals[i - 1] ?? lineStart));
-      return arrival - gap * 0.86;
-    });
-
-    // No close-ups any more, so every word only needs a modest texture scale
-    // (just enough resolution for the poster size).
-    const wordZoom = plan.words.map(() => 1);
-
-    // The whole piece plays on one still frame: no camera moves, no push-ins.
-    // The camera is the poster camera with its seeded pan, and the globe and
-    // lyrics share it, so nothing travels between words or between lines.
-    const camera: Camera = {
-      yaw: 0,
-      pitch: 0,
-      roll: 0,
-      zoom: 1,
-      panX: plan.posterPanX,
-      panY: plan.posterPanY,
-    };
-
-    const words = buildWordRuntime(plan, state.measureCanvas, wordZoom);
-
-    const last = Math.max(0, n - 1);
-    const lastArrival = n > 0 ? (arrivals[last] ?? lineStart) : lineStart;
-    const naturalEnd = nextStart != null ? nextStart - 80 : lastArrival + 2300;
-    const gapAvail = Math.max(40, naturalEnd - lastArrival);
-
-    // The line holds its still poster after the last word lands, then fades.
-    const holdUntil = nextStart != null ? naturalEnd : lastArrival + clamp(gapAvail * 0.6, 900, 1800);
-    const exitDur = clamp(gapAvail * 0.2, 80, 170);
-    const hideAt = holdUntil + exitDur;
-    const exitStart = holdUntil;
-
-    const order = plan.words
-      .map((_, i) => i)
-      .sort((a, b) => {
-        const rank = (i: number) =>
-          plan.words[i]!.role === 'hero'
-            ? 4
-            : plan.words[i]!.role === 'costar'
-              ? 3
-              : plan.words[i]!.role === 'second'
-                ? 2
-                : 1;
-        return rank(a) - rank(b) || a - b;
-      });
-
-    const runtime: OrbLineRuntime = {
-      key,
-      plan,
-      words,
-      arrivals,
-      spawns,
-      camera,
-      order,
-      exitStart,
-      exitDur,
-      hideAt,
-    };
-    state.runtime = runtime;
+    const zooms=plan.words.map(word=>Math.min(5.2,width*.45/word.fontSize, width/word.width));
+    runtime={key,plan,words:buildWordRuntime(plan,measureCanvas,zooms)};
     return runtime;
   }
 
-  // One still frame for the whole piece: the globe never zooms, pans or
-  // drifts, and the lyrics never get a close-up. Only the words fade in, in
-  // lyric order, on a fixed poster.
-  function stillGridCamera(w: number, h: number): Camera {
-    return {
-      yaw: 0,
-      pitch: 0,
-      roll: 0,
-      zoom: STILL_GRID_ZOOM,
-      panX: (STILL_GRID_PAN_X - 0.5) * w,
-      panY: (STILL_GRID_PAN_Y - 0.53) * h,
-    };
-  }
-
-  function drawGrid(
-    ctx: CanvasRenderingContext2D,
-    lens: Lens,
-    cam: Camera,
-    blurPx: number,
-    curve = GLOBE_LIMIT,
-    ink = 1,
-  ) {
-    // Keep the mapped surface covering every corner of the frame: the saturating
-    // barrel radius must stay past the farthest corner from the flat point.
-    const flatX = lens.cx + cam.panX;
-    const flatY = lens.gy + cam.panY;
-    const far = Math.max(
-      Math.hypot(flatX, flatY),
-      Math.hypot(lens.w - flatX, flatY),
-      Math.hypot(flatX, lens.h - flatY),
-      Math.hypot(lens.w - flatX, lens.h - flatY),
-    );
-    const minCurve = (far * 1.04) / lens.radius;
-    const proj = makeProjector(
-      { ...lens, limit: lens.radius * Math.max(curve, minCurve) },
-      cam,
-    );
+  function drawGrid(ctx:CanvasRenderingContext2D, w:number, h:number, cam:Camera, limit:number) {
+    const span = Math.min(w,h*1.32);
+    const cell = span * BASE_CELL_FRAC;
+    const step = cell * cam.zoom;
+    // Invert the lens at the corners to draw only the visible patch.
+    const radius = Math.hypot(w,h)*.53;
+    const extent = -limit*Math.log(1-radius/limit);
     const path = new Path2D();
-    const trace = (points: Float32Array, count: number, closed: boolean) => {
-      let drawing = false;
-      let first: [number, number] | null = null;
-      for (let i = 0; i < count; i++) {
-        const projected = projectPoint(
-          proj,
-          points[i * 3]!,
-          points[i * 3 + 1]!,
-          points[i * 3 + 2]!,
-        );
-        if (!projected) {
-          drawing = false;
-          continue;
-        }
-        if (!drawing) {
-          path.moveTo(projected[0], projected[1]);
-          drawing = true;
-          if (i === 0) first = projected;
-        } else {
-          path.lineTo(projected[0], projected[1]);
+    for(const vertical of [true,false]){
+      const origin = (vertical ? cam.x : cam.y)*cam.zoom;
+      for(let offset = -extent + ((extent-origin)%step); offset<=extent; offset+=step){
+        for(let j=0;j<=48;j++){
+          const t=extent*(j/24-1);
+          const d=Math.hypot(t,offset);
+          const k=d>0 ? -limit*Math.expm1(-d/limit)/d : 1;
+          const x=(vertical?offset:t)*k;
+          const y=(vertical?t:offset)*k;
+          if(j===0)path.moveTo(x,y);
+          else path.lineTo(x,y);
         }
       }
-      if (closed && drawing && first) path.lineTo(first[0], first[1]);
-    };
-    for (let m = 0; m < meridianCurves.length; m++) {
-      const lon = gridMeridians[m]!;
-      if (Math.abs(Math.atan2(Math.sin(lon - cam.yaw), Math.cos(lon - cam.yaw))) > 1.58) {
-        continue;
-      }
-      trace(meridianCurves[m]!, MERIDIAN_SAMPLES, false);
     }
-    for (let pi = 0; pi < parallelCurves.length; pi++) {
-      const lat = gridParallels[pi]!;
-      if (Math.abs(lat - cam.pitch) > 1.72) continue;
-      trace(parallelCurves[pi]!, PARALLEL_SAMPLES, true);
-    }
-
-    const scale = lens.w / 1080;
     ctx.save();
-    ctx.globalCompositeOperation = 'multiply';
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    // Soft violet halo plus a fine slate-indigo core; multiply keeps the
-    // wireframe tinted by the lavender glow instead of painted over it.
-    const inkK = clamp(ink, 0.05, 1.2);
-    ctx.filter = `blur(${(2.2 * scale + blurPx * 0.5).toFixed(2)}px)`;
-    ctx.strokeStyle = `rgba(118, 110, 158, ${(0.34 * inkK).toFixed(3)})`;
-    ctx.lineWidth = 5.6 * scale;
+    ctx.translate(w*.5,h*.515);
+    ctx.rotate(cam.roll);
+    const scale=Math.max(.65,span/300);
+    ctx.strokeStyle='rgba(24,14,64,.14)';
+    ctx.lineWidth=scale*(1.25+cam.zoom*.63);
     ctx.stroke(path);
-    ctx.filter = `blur(${(0.28 * scale + blurPx * 0.65).toFixed(2)}px)`;
-    ctx.strokeStyle = `rgba(64, 70, 108, ${(0.94 * inkK).toFixed(3)})`;
-    ctx.lineWidth = 2.7 * scale;
+    ctx.strokeStyle='rgba(12,7,44,.59)';
+    ctx.lineWidth=scale*(.5+cam.zoom*.13);
     ctx.stroke(path);
     ctx.restore();
   }
@@ -993,26 +746,20 @@ export function createOrbScene() {
   function paintWordOnGlobe(
     ctx: CanvasRenderingContext2D,
     tex: OrbWordRuntime,
-    cam: Camera,
-    pivotX: number,
-    pivotY: number,
-    wx: number,
-    wy: number,
+    flatX: number,
+    flatY: number,
+    baseFx: number,
+    baseFy: number,
     rotation: number,
     spawnScale: number,
     alpha: number,
-    blurPx: number,
     L: number,
     maxStrips: number,
   ) {
     if (alpha <= 0.003) return;
-    const flatX = pivotX + cam.panX;
-    const flatY = pivotY + cam.panY;
-    const scale = (cam.zoom * spawnScale) / tex.texScale;
+    const scale = spawnScale / tex.texScale;
     const cosR = Math.cos(rotation);
     const sinR = Math.sin(rotation);
-    const baseFx = cam.zoom * (wx - pivotX);
-    const baseFy = cam.zoom * (wy - pivotY);
     const mapPoint = (lx: number, ly: number): [number, number, number, number, number, number] => {
       const fx = baseFx + scale * (lx * cosR - ly * sinR);
       const fy = baseFy + scale * (lx * sinR + ly * cosR);
@@ -1040,10 +787,9 @@ export function createOrbScene() {
     const stripW = tex.texW / strips;
     ctx.save();
     ctx.globalAlpha = alpha;
-    if (blurPx > 0.35) ctx.filter = `blur(${blurPx.toFixed(1)}px)`;
     for (let s = 0; s < strips; s++) {
       const sx = s * stripW;
-      const sw = Math.min(tex.texW - sx, stripW + 1);
+      const sw = Math.min(tex.texW - sx, stripW + Math.max(1,1.3/scale));
       if (sw <= 0) continue;
       const lxm = sx + stripW / 2 - tex.texW / 2;
       const [px, py, a, b, c, d] = mapPoint(lxm, 0);
@@ -1055,85 +801,57 @@ export function createOrbScene() {
     ctx.restore();
   }
 
-  function draw(
-    ctx: CanvasRenderingContext2D,
-    w: number,
-    h: number,
-    lines: LyricLine[],
-    timeMs: number,
-    seed: number,
-    reduced: boolean,
-    showLyrics = true,
-  ): string {
-    // Keep the device-pixel transform installed by the canvas host so the
-    // background fills the whole backing store on scaled displays (125%,
-    // 150% Windows scaling), not just the top-left CSS-sized corner.
-    ctx.save();
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.filter = 'none';
-    paintBackground(ctx, w, h);
-    ctx.restore();
-
-    const lens = makeLens(w, h);
-    const frame = showLyrics && lines.length ? editorialFrame(lines, timeMs, seed) : null;
-    // One still plate: the globe sits at a fixed zoom and position for the
-    // whole piece and never moves between words or lines.
-    const gridCam = stillGridCamera(w, h);
-    const gridCurve = reduced ? GLOBE_LIMIT : GLOBE_CURVE;
-    const gridInk = reduced ? 1 : STILL_GRID_INK;
-
-    if (!frame) {
-      drawGrid(ctx, lens, gridCam, 0, gridCurve, gridInk);
-      state.runtime = null;
+  function draw(ctx: CanvasRenderingContext2D, w: number, h: number,
+    lines: LyricLine[], timeMs: number, seed: number, reduced: boolean, showLyrics=true): string {
+    if(w<2 || h<2)return '';
+    paintBackground(ctx,w,h);
+    const frame=showLyrics ? editorialFrame(lines,timeMs,seed) : null;
+    const limit=Math.hypot(w,h)*.5*GLOBE_LIMIT;
+    if(!frame){
+      drawGrid(ctx,w,h,{x:w/2,y:h/2,zoom:reduced?1:2.6+.6*Math.cos(timeMs/600),roll:0},limit);
       return '';
     }
-
-    const rt = ensureLine(frame, w, h, seed, lines);
-    const n = rt.plan.words.length;
-    const firstVisible = rt.spawns[0] ?? frame.line.startMs;
-
-    if (n === 0 || timeMs < firstVisible || timeMs >= rt.hideAt) {
-      drawGrid(ctx, lens, gridCam, 0, gridCurve, gridInk);
-      return frame.line.text;
+    const rt=ensureLine(frame,w,h,seed);
+    const {plan,words}=rt;
+    const end=lines[frame.index+1]?.startMs??frame.line.startMs+6000;
+    const at=(time:number)=>orbCamera(plan,frame.starts,end,time,w,h,reduced);
+    const cam=at(timeMs);
+    drawGrid(ctx,w,h,cam,limit);
+    const previous=at(timeMs-22);
+    const dx=(cam.x-previous.x)*cam.zoom;
+    const dy=(cam.y-previous.y)*cam.zoom;
+    const zoomDelta=previous.zoom/cam.zoom-1;
+    const span=Math.min(w,h*1.32);
+    const speed=Math.hypot(dx,dy,zoomDelta*span);
+    const fade=reduced?1:ease((end-timeMs)/Math.min(110,Math.max(1,(end-frame.starts.at(-1)!)*.23)));
+    for(const tex of words){
+      const word=tex.plan;
+      const age=timeMs-frame.starts[word.index]!;
+      if(age<0)continue;
+      const enter=reduced?1:ease(age/110);
+      const px=(word.x-cam.x)*cam.zoom;
+      const py=(word.y-cam.y)*cam.zoom;
+      const cos=Math.cos(cam.roll),sin=Math.sin(cam.roll);
+      const x=px*cos-py*sin, y=px*sin+py*cos;
+      const d=Math.hypot(x,y);
+      const k=d ? -limit*Math.expm1(-d/limit)/d : 1;
+      const margin=(word.width+word.height)*cam.zoom*.6;
+      if(Math.abs(x*k)>w*.5+margin || Math.abs(y*k)>h*.52+margin)continue;
+      const tilt=reduced?0:plan.focusRolls[word.index]!*(word.role==='hero' ? .22 : 1.3);
+      const rotation=cam.roll+tilt;
+      // Sample the local shutter path. The first frames streak in the
+      // direction of travel, then resolve to the sharp curved texture.
+      const smear=Math.min(.18*span,speed*.72+(1-enter)*span*.12);
+      const taps=smear>span*.012?Math.min(10,Math.ceil(smear/span*65)+2):1;
+      const angle=Math.atan2(dy+y*zoomDelta,dx+x*zoomDelta);
+      for(let j=taps-1;j>=0;j--){
+        const trail=smear*j/taps;
+        const alpha=fade*(.18+.82*enter)*(taps===1?1:2.1/taps);
+        paintWordOnGlobe(ctx,tex,w*.5,h*.515,
+          x+trail*Math.cos(angle),y+trail*Math.sin(angle),rotation,
+          cam.zoom*(.8+.2*enter),alpha,limit,taps===1?32:12);
+      }
     }
-
-    drawGrid(ctx, lens, gridCam, 0, gridCurve, gridInk);
-    if (!showLyrics) return frame.line.text;
-
-    const exitRaw = reduced ? 0 : clamp((timeMs - rt.exitStart) / Math.max(1, rt.exitDur), 0, 1);
-    const exitFade = easeInOutCubic(clamp((exitRaw - 0.35) / 0.65, 0, 1));
-    const pivotX = w / 2;
-    const pivotY = h * 0.53;
-
-    for (const idx of rt.order) {
-      const tex = rt.words[idx];
-      if (!tex) continue;
-      const word = tex.plan;
-      const spawn = rt.spawns[word.index] ?? 0;
-      if (timeMs < spawn) continue;
-      const age = timeMs - spawn;
-      // Nothing moves: words just fade in where they sit on the poster.
-      const alphaIn = reduced ? 1 : clamp(age / 70, 0, 1);
-      const alpha = alphaIn * (1 - exitFade);
-      if (alpha <= 0.004) continue;
-      paintWordOnGlobe(
-        ctx,
-        tex,
-        rt.camera,
-        pivotX,
-        pivotY,
-        word.x,
-        word.y,
-        0,
-        1,
-        alpha,
-        0,
-        lens.limit,
-        18,
-      );
-    }
-
     return frame.line.text;
   }
 
@@ -1142,9 +860,6 @@ export function createOrbScene() {
 
 // Grid shape constants exposed for tests and tuning.
 export const ORB_GRID_TUNING = {
-  lonStep: LON_STEP,
-  latStep: LAT_STEP,
-  latMax: GRID_LAT_MAX,
   globeLimit: GLOBE_LIMIT,
   baseCellFrac: BASE_CELL_FRAC,
 } as const;

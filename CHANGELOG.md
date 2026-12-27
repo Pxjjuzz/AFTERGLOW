@@ -5,6 +5,12 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.10] - 2026-12-27
+
+### Fixed
+
+- Orb follows the sung words across a curved violet grid, pulls back to reveal the phrase and sweeps into the next line. Reduced motion keeps the still layout.
+
 ## [2.8.9] - 2026-12-25
 
 ### Fixed

@@ -51,12 +51,12 @@ export function Stage(props: {look:Look;signal:RefObject<Signal>;still?:boolean;
   const wantSample = Boolean(props.sample) && !props.still;
   const paused = props.paused ?? false;
   const samplePosition = useRef(0);
-  const v2 = props.look.lyricStyle==='starsV2';
+  const resumeSample = props.look.lyricStyle==='starsV2' || props.look.lyricStyle==='orb';
   const effective = useRef<Signal>({...idle});
   useEffect(() => {
     if (!wantSample) return;
     const realSignal = props.signal;
-    const startAt = Date.now() - (v2 ? samplePosition.current : 0);
+    const startAt = Date.now() - (resumeSample ? samplePosition.current : 0);
     const sync = () => {
       const real = realSignal.current;
       if (real.lrc) {
@@ -64,7 +64,7 @@ export function Stage(props: {look:Look;signal:RefObject<Signal>;still?:boolean;
         return;
       }
       const at = Date.now();
-      if (!v2 || !paused) samplePosition.current = (at - startAt) % SAMPLE_LOOP_MS;
+      if (!resumeSample || !paused) samplePosition.current = (at - startAt) % SAMPLE_LOOP_MS;
       effective.current = {
         audio: real.audio,
         lrc: SAMPLE_LRC,
@@ -76,7 +76,7 @@ export function Stage(props: {look:Look;signal:RefObject<Signal>;still?:boolean;
     sync();
     const timer = setInterval(sync, 100);
     return () => clearInterval(timer);
-  }, [props.signal, wantSample, paused, v2]);
+  }, [props.signal, wantSample, paused, resumeSample]);
   const signal = wantSample ? effective : props.signal;
   // With no scene background, SceneStage only painted an opaque plate behind
   // the Constellation canvas. Let CSS hold that plate and render the words
