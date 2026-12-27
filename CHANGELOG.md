@@ -5,11 +5,15 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.10.1] - 2026-12-26
+## [2.10.1] - 2026-12-27
 
 ### Performance
 
 - Editorial, Daisies, Orb, Cutout and Constellation V2 reuse the last rendered frame when playback stops and suspend animation callbacks while hidden. Seeking, resizing and changing lyrics still refresh the canvas.
+
+### Release
+
+- Package version 2.10.1 and its Windows installer are ready for the GitHub release.
 
 ## [2.10.0] - 2026-12-27
 
