@@ -17,10 +17,49 @@
   --ember-soft: #f08758;
   --ember-deep: #b84a1f;
   --ember-wash: rgba(232, 98, 44, 0.1);
+  --ember-border: rgba(232, 98, 44, 0.34);
   --error: #d9766c;
   --hairline: rgba(241, 233, 220, 0.11);
   --hairline-strong: rgba(241, 233, 220, 0.24);
   --card-shadow: 0 30px 70px -56px rgba(0, 0, 0, 0.95);
+  --track: rgba(241, 233, 220, 0.18);
+  --controls-bg: rgba(12, 11, 10, 0.94);
+  --error-band-border: rgba(217, 118, 108, 0.34);
+  --error-band-bg: rgba(217, 118, 108, 0.07);
+  --error-band-ink: rgba(240, 178, 170, 0.96);
+  --danger-border: rgba(217, 118, 108, 0.34);
+  --danger-hover-border: rgba(217, 118, 108, 0.7);
+  --danger-hover-bg: rgba(217, 118, 108, 0.08);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --void: #faf9f6;
+  --stage: #f4f1ec;
+  --surface: #ffffff;
+  --surface-raised: #f4f1ec;
+  --surface-deep: #f7f5f1;
+  --ink: #1a1917;
+  --ink-soft: rgba(26, 25, 23, 0.76);
+  --muted: #6c6962;
+  --muted-dim: rgba(108, 105, 98, 0.68);
+  --ember: #d65a24;
+  --ember-soft: #b8481a;
+  --ember-deep: #a53f15;
+  --ember-wash: rgba(214, 90, 36, 0.1);
+  --ember-border: rgba(214, 90, 36, 0.34);
+  --error: #b74a40;
+  --hairline: rgba(26, 25, 23, 0.12);
+  --hairline-strong: rgba(26, 25, 23, 0.24);
+  --card-shadow: 0 30px 70px -56px rgba(26, 25, 23, 0.24);
+  --track: rgba(26, 25, 23, 0.18);
+  --controls-bg: rgba(250, 249, 246, 0.96);
+  --error-band-border: rgba(183, 74, 64, 0.32);
+  --error-band-bg: rgba(183, 74, 64, 0.07);
+  --error-band-ink: #8f352d;
+  --danger-border: rgba(183, 74, 64, 0.34);
+  --danger-hover-border: rgba(183, 74, 64, 0.72);
+  --danger-hover-bg: rgba(183, 74, 64, 0.08);
 }
 
 * {
@@ -38,6 +77,9 @@ body {
   overflow: hidden;
   background: var(--void);
   color: var(--ink);
+  transition:
+    background-color 180ms ease,
+    color 180ms ease;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text',
     'SF Pro Display', 'Inter', 'Segoe UI Variable Text', 'Segoe UI', system-ui,
     sans-serif;
@@ -192,10 +234,10 @@ button {
   transform: translateY(-1px);
 }
 .dropzone[data-valid='true'] {
-  border-color: rgba(232, 98, 44, 0.34);
+  border-color: var(--ember-border);
 }
 .dropzone[data-error='true'] {
-  border-color: rgba(217, 118, 108, 0.46);
+  border-color: var(--error-band-border);
 }
 
 .dropzone-label {
@@ -390,7 +432,7 @@ button {
 .range-control::-webkit-slider-runnable-track {
   height: 2px;
   border-radius: 0;
-  background: rgba(241, 233, 220, 0.18);
+  background: var(--track);
 }
 .range-control::-webkit-slider-thumb {
   appearance: none;
@@ -452,13 +494,13 @@ button {
 }
 
 .error-band {
-  border: 1px solid rgba(217, 118, 108, 0.34);
+  border: 1px solid var(--error-band-border);
   border-radius: 3px;
-  background: rgba(217, 118, 108, 0.07);
+  background: var(--error-band-bg);
   padding: 10px 12px;
   font-size: 11.5px;
   line-height: 1.6;
-  color: rgba(240, 178, 170, 0.96);
+  color: var(--error-band-ink);
 }
 
 .notice-band {
@@ -526,8 +568,8 @@ button {
   padding: 9px 16px;
   border: 1px solid var(--hairline-strong);
   border-radius: 3px;
-  background: rgba(12, 11, 10, 0.94);
-  box-shadow: 0 24px 60px -38px #000000;
+  background: var(--controls-bg);
+  box-shadow: 0 24px 60px -38px var(--card-shadow);
   transform: translate(-50%, 10px);
   opacity: 0;
   pointer-events: none;
@@ -890,7 +932,7 @@ button {
   align-items: flex-start;
   gap: 12px;
   padding: 14px 18px;
-  border: 1px solid rgba(232, 98, 44, 0.34);
+  border: 1px solid var(--ember-border);
   border-radius: 3px;
   background: var(--ember-wash);
   font-size: 11.5px;
@@ -1075,7 +1117,7 @@ button {
 
 .settings-quit {
   padding: 7px 13px;
-  border: 1px solid rgba(217, 118, 108, 0.34);
+  border: 1px solid var(--danger-border);
   border-radius: 2px;
   background: transparent;
   color: var(--error);
@@ -1089,8 +1131,8 @@ button {
 }
 
 .settings-quit:hover {
-  border-color: rgba(217, 118, 108, 0.7);
-  background: rgba(217, 118, 108, 0.08);
+  border-color: var(--danger-hover-border);
+  background: var(--danger-hover-bg);
 }
 
 .manual-host {

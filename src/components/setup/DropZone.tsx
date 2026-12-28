@@ -15,7 +15,7 @@ function AudioGlyph() {
     <svg width="19" height="19" viewBox="0 0 20 20" fill="none" aria-hidden="true">
       <path
         d="M3 10h1.4M6 7.2v5.6M8.8 4.4v11.2M11.6 7.8v4.4M14.4 5.8v8.4M17 9v2"
-        stroke="rgba(241,233,220,0.72)"
+        stroke="var(--ink-soft)"
         strokeWidth="1"
         strokeLinecap="round"
       />
@@ -28,7 +28,7 @@ function LyricsGlyph() {
     <svg width="19" height="19" viewBox="0 0 20 20" fill="none" aria-hidden="true">
       <path
         d="M4.2 5.6h11.6M4.2 10h8.8M4.2 14.4h6"
-        stroke="rgba(241,233,220,0.72)"
+        stroke="var(--ink-soft)"
         strokeWidth="1"
         strokeLinecap="round"
       />
@@ -103,7 +103,7 @@ export function DropZone({ kind, file, statusText, error, onPick, onFile }: Drop
               </>
             ) : (
               <>
-                <span className="h-1 w-1 rounded-full bg-[rgba(160,150,136,0.45)]" />
+                <span className="h-1 w-1 rounded-full bg-[color:var(--muted-dim)]" />
                 WAITING
               </>
             )}
@@ -116,7 +116,7 @@ export function DropZone({ kind, file, statusText, error, onPick, onFile }: Drop
               <span className="dropzone-filename" title={file.path}>
                 {file.name}
               </span>
-              <span className="mt-1.5 block text-[10px] tracking-[0.02em] text-[rgba(160,150,136,0.72)]">
+              <span className="mt-1.5 block text-[10px] tracking-[0.02em] text-[color:var(--muted)]">
                 {statusText ?? file.extension.replace('.', '').toUpperCase()}
               </span>
             </>
@@ -126,10 +126,10 @@ export function DropZone({ kind, file, statusText, error, onPick, onFile }: Drop
         </span>
 
         <span className="flex w-full items-end justify-between gap-3">
-          <span className="text-[8px] font-semibold tracking-[0.18em] text-[rgba(160,150,136,0.55)]">
+          <span className="text-[8px] font-semibold tracking-[0.18em] text-[color:var(--muted-dim)]">
             {formats}
           </span>
-          <span className="text-[9px] tracking-[0.04em] text-[rgba(241,233,220,0.42)] transition-colors group-hover:text-[#f08758]">
+          <span className="text-[9px] tracking-[0.04em] text-[color:var(--muted-dim)] transition-colors group-hover:text-[color:var(--ember-soft)]">
             {file ? 'CLICK TO REPLACE' : 'BROWSE OR DROP'}
           </span>
         </span>

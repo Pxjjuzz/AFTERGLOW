@@ -62,6 +62,7 @@ export interface RecentFile {
   lastOpenedAt: number;
 }
 
+export type UiTheme = 'dark' | 'light';
 export type ReducedMotionSetting = 'auto' | 'on' | 'off';
 export type WordRevealMode = 'sequential' | 'even';
 /**
@@ -284,6 +285,8 @@ export interface AfterglowApi {
     openSoundSettings(): Promise<void>;
     /** Open an allowlisted external https link (github.com only) in the browser. */
     openExternal(url: string): Promise<void>;
+    /** Sync the native window chrome with the in-app white or black theme. */
+    setTheme(theme: UiTheme): Promise<void>;
     platform: 'win32' | 'darwin' | 'linux';
   };
   files: {

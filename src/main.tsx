@@ -21,6 +21,7 @@ import { Studio } from '@/studio/Studio';
 import { Output } from '@/studio/runtime';
 import { OverlayApp } from '@/auto/OverlayApp';
 import { initRomanizer } from '@/features/lyrics/initRomanizer';
+import { readTheme } from '@/studio/theme';
 
 const container = document.getElementById('root');
 
@@ -29,6 +30,12 @@ if (!container) {
 }
 
 const mode = new URLSearchParams(window.location.search).get('mode');
+
+if (mode === 'settings') {
+  const theme = readTheme();
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.style.colorScheme = theme;
+}
 
 // Warm the bundled SF Pro faces so the Constellation canvas paints with the
 // real font on its first frame instead of the fallback.

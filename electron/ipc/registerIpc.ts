@@ -140,6 +140,27 @@ export function registerIpc(context: IpcContext): void {
     await shell.openExternal(url.toString());
   });
 
+  ipcMain.handle('app:set-theme', (event, rawTheme: unknown) => {
+    const window = assertTrusted(event);
+    if (rawTheme !== 'dark' && rawTheme !== 'light') throw new Error('Invalid theme.');
+    const palette =
+      rawTheme === 'light'
+        ? { background: '#faf9f6', symbol: '#3a3834' }
+        : { background: '#101010', symbol: '#bbbbbb' };
+    window.setBackgroundColor(palette.background);
+    if (process.platform === 'win32') {
+      try {
+        window.setTitleBarOverlay({
+          color: palette.background,
+          symbolColor: palette.symbol,
+          height: 38,
+        });
+      } catch {
+        // The window may not use a custom title bar on every platform build.
+      }
+    }
+  });
+
   ipcMain.handle('files:pick', async (event, rawKind: unknown) => {
     const window = assertTrusted(event);
     if (!isFileKind(rawKind)) throw new Error('Invalid file kind.');

@@ -136,7 +136,7 @@ export function ExperienceOptions({ settings, onChange }: ExperienceOptionsProps
           </span>
         </label>
       </div>
-      <p className="mt-4 text-center text-[9px] leading-relaxed tracking-[0.04em] text-[rgba(160,150,136,0.55)]">
+      <p className="mt-4 text-center text-[9px] leading-relaxed tracking-[0.04em] text-[color:var(--muted-dim)]">
         F toggles fullscreen at any time. Positive offset delays the lyrics. Settings and both
         files return when you press Escape.
       </p>

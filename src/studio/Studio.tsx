@@ -14,6 +14,7 @@ import {
 } from "./update";
 import { createUpdateChecker } from "./updateChecker";
 import { romanizeHindi, setRomanizationEnabled } from '@/features/lyrics/romanizeHindi';
+import { applyTheme, readTheme, type Theme } from "./theme";
 
 const lyricTypes: Array<{
   value: Look["lyricStyle"];
@@ -149,6 +150,7 @@ export function Studio() {
   const [page, setPage] = useState<"Experience" | "Lyrics type" | "Scenes" | "Settings">(
     "Experience",
   );
+  const [theme, setTheme] = useState<Theme>(readTheme);
   const [look, setLook] = useState(loadLook),
     [candidate, select] = useState<Look>(look);
   const v2=look.lyricStyle==='starsV2';
@@ -173,6 +175,9 @@ export function Studio() {
     !!desktop?.active && !desktop.paused,
     studioVisible && !manual && page !== "Settings",
   );
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
   useEffect(() => {
     const change = () => setVisible(!document.hidden);
     document.addEventListener("visibilitychange", change);
@@ -443,17 +448,17 @@ export function Studio() {
           ? "System audio off"
           : "System audio unavailable";
   return (
-    <main className={"studio" + (look.reduced ? " reduced" : "")}>
+    <main className={"studio" + (look.reduced ? " reduced" : "")} data-theme={theme}>
       <header className="studio-header">
         <strong className="wordmark">
           <svg className="wordmark-mark" viewBox="0 0 512 512" width="27" height="27" aria-hidden="true">
-            <g stroke="#F1E9DC" strokeOpacity="0.45" strokeWidth="10" strokeLinecap="round">
+            <g stroke="currentColor" strokeOpacity="0.45" strokeWidth="10" strokeLinecap="round">
               <path d="M112 358 L192 208 L262 298 L396 158 L406 378 Z" fill="none" />
             </g>
-            <circle cx="112" cy="358" r="26" fill="#F1E9DC" />
-            <circle cx="192" cy="208" r="21" fill="#F1E9DC" />
-            <circle cx="396" cy="158" r="23" fill="#F1E9DC" />
-            <circle cx="406" cy="378" r="21" fill="#F1E9DC" />
+            <circle cx="112" cy="358" r="26" fill="currentColor" />
+            <circle cx="192" cy="208" r="21" fill="currentColor" />
+            <circle cx="396" cy="158" r="23" fill="currentColor" />
+            <circle cx="406" cy="378" r="21" fill="currentColor" />
             <path d="M262 252 C268 278 278 288 304 298 C278 308 268 318 262 344 C256 318 246 308 220 298 C246 288 256 278 262 252 Z" fill="#E8622C" />
             <circle cx="262" cy="298" r="15" fill="#FFF6EC" />
           </svg>
@@ -476,6 +481,37 @@ export function Studio() {
             </button>
           ))}
         </nav>
+        <button
+          type="button"
+          className="theme-toggle"
+          data-testid="theme-toggle"
+          role="switch"
+          aria-checked={theme === "light"}
+          aria-label="White theme"
+          title={theme === "dark" ? "Switch to white theme" : "Switch to black theme"}
+          onClick={() => setTheme((current) => (current === "dark" ? "light" : "dark"))}
+        >
+          <span className="theme-toggle-thumb" aria-hidden="true" />
+          <span className="theme-toggle-icon" data-icon="moon" aria-hidden="true">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
+              <path
+                d="M13.2 9.7A5.8 5.8 0 0 1 6.3 2.8 5.8 5.8 0 1 0 13.2 9.7Z"
+                fill="currentColor"
+              />
+            </svg>
+          </span>
+          <span className="theme-toggle-icon" data-icon="sun" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+              <circle cx="8" cy="8" r="3" fill="currentColor" />
+              <path
+                d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M12.8 3.2l-1.1 1.1M4.3 11.7l-1.1 1.1"
+                stroke="currentColor"
+                strokeWidth="1.3"
+                strokeLinecap="round"
+              />
+            </svg>
+          </span>
+        </button>
       </header>
       {page === "Experience" && (
         <section className="experience-workspace">

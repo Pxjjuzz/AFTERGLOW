@@ -131,7 +131,7 @@ export function SetupScreen(props: SetupScreenProps) {
                 <span className="enter-shimmer" aria-hidden="true" />
               </button>
               <p
-                className="mt-4 text-center text-[9.5px] leading-relaxed tracking-[0.1em] text-[rgba(160,150,136,0.62)]"
+                className="mt-4 text-center text-[9.5px] leading-relaxed tracking-[0.1em] text-[color:var(--muted-dim)]"
                 aria-live="polite"
               >
                 {isEntering
@@ -147,7 +147,7 @@ export function SetupScreen(props: SetupScreenProps) {
             </div>
           </main>
 
-          <footer className="mt-auto flex items-center justify-between gap-4 pt-10 text-[8px] font-semibold tracking-[0.2em] text-[rgba(160,150,136,0.42)]">
+          <footer className="mt-auto flex items-center justify-between gap-4 pt-10 text-[8px] font-semibold tracking-[0.2em] text-[color:var(--muted-dim)]">
             <span>AFTERGLOW {version}</span>
             <span>LOCAL · OFFLINE</span>
           </footer>
