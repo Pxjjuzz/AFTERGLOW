@@ -122,7 +122,7 @@ export function SetupScreen(props: SetupScreenProps) {
                   </>
                 ) : (
                   <>
-                    <span className="text-[11px] text-[#e8622c]" aria-hidden="true">
+                    <span className="text-[11px] text-current" aria-hidden="true">
                       ✦
                     </span>
                     ENTER THE EXPERIENCE

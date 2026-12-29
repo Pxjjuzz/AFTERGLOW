@@ -13,10 +13,7 @@ export function ExperienceOptions({ settings, onChange }: ExperienceOptionsProps
 
   return (
     <details className="options group">
-      <summary>
-        <span className="text-[#e8622c]">+</span>
-        EXPERIENCE OPTIONS
-      </summary>
+      <summary>EXPERIENCE OPTIONS</summary>
       <div className="option-grid">
         <label>
           <span className="field-label">

@@ -5,6 +5,14 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.12.0] - 2026-12-29
+
+### Added
+
+- Redesigned the app with the Liquid Apple interface: floating frosted-glass navigation, seven dedicated pages (Stage, Lyrics type, Scenes, Customize, Automatic, Manual, Settings), pearl-white surfaces, pill controls and editorial typography in both light and dark themes.
+- Added the Lyrics Type Library with visual previews for all eight lyric styles, plus a live Scenes audition card, media-session dashboard and dedicated Customize inspector.
+- Restyled the Manual Player and Setup screen, update popup, fullscreen temporary controls and the About section while preserving all existing playback, wallpaper, overlay and preset behaviour.
+
 ## [2.11.0] - 2026-12-28
 
 ### Added
