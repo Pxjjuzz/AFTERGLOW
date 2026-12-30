@@ -1,7 +1,7 @@
 ﻿import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AutoSettings, AutoStatus, LyricsStatus, MediaSessionInfo } from '@shared/ipc';
 import { App } from '@/app/App';
-import { ConstellationMark } from '@/components/setup/ConstellationMark';
+import { EmberLensMark } from '@/components/brand/EmberLensMark';
 
 type Tab = 'auto' | 'manual';
 
@@ -144,7 +144,7 @@ export function SettingsApp() {
       <div className="titlebar-drag" />
       <header className="settings-topbar">
         <div className="settings-brand">
-          <ConstellationMark />
+          <EmberLensMark className="settings-mark" />
           <div>
             <div className="wordmark settings-wordmark">AFTERGLOW V2</div>
             <div className="settings-subtitle">AUTOMATIC AMBIENT MODE</div>

@@ -1,70 +1,73 @@
 Add-Type -AssemblyName System.Drawing
 
 $assets = Join-Path $PSScriptRoot '..\assets'
-New-Item -ItemType Directory -Force -Path $assets | Out-Null
+$webAssets = Join-Path $PSScriptRoot '..\src\assets'
+$sourcePath = Join-Path $assets 'ember-lens.png'
+if (-not (Test-Path $sourcePath)) {
+  throw "Missing source icon: $sourcePath"
+}
+New-Item -ItemType Directory -Force -Path $webAssets | Out-Null
 
-$size = 256
-$bitmap = New-Object System.Drawing.Bitmap($size, $size)
-$graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-$graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-$graphics.Clear([System.Drawing.ColorTranslator]::FromHtml('#07060B'))
+$source = [System.Drawing.Image]::FromFile($sourcePath)
 
-# Soft violet halo behind the constellation.
-for ($i = 28; $i -ge 1; $i--) {
-  $radius = 22 + $i * 3.2
-  $alpha = [Math]::Max(0, 3 + (28 - $i) * 0.18)
-  $brush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb([int]$alpha, 155, 107, 255))
-  $x = 128 - $radius
-  $y = 128 - $radius
-  $graphics.FillEllipse($brush, $x, $y, $radius * 2, $radius * 2)
-  $brush.Dispose()
+function ConvertTo-ResizedPng([System.Drawing.Image]$image, [int]$size) {
+  $bitmap = New-Object System.Drawing.Bitmap($size, $size, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+  $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+  $graphics.CompositingMode = [System.Drawing.Drawing2D.CompositingMode]::SourceCopy
+  $graphics.CompositingQuality = [System.Drawing.Drawing2D.CompositingQuality]::HighQuality
+  $graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+  $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+  $graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+  $graphics.DrawImage($image, 0, 0, $size, $size)
+
+  $stream = New-Object System.IO.MemoryStream
+  $bitmap.Save($stream, [System.Drawing.Imaging.ImageFormat]::Png)
+  $bytes = $stream.ToArray()
+  $stream.Dispose()
+  $graphics.Dispose()
+  $bitmap.Dispose()
+  return ,$bytes
 }
 
-# Thin constellation edges.
-$pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(88, 220, 203, 255), 1.5)
-$points = @(
-  @(66, 164),
-  @(104, 86),
-  @(154, 124),
-  @(196, 62),
-  @(188, 188)
-)
-for ($i = 0; $i -lt $points.Count - 1; $i++) {
-  $graphics.DrawLine($pen, $points[$i][0], $points[$i][1], $points[$i + 1][0], $points[$i + 1][1])
-}
-$graphics.DrawLine($pen, $points[0][0], $points[0][1], $points[4][0], $points[4][1])
-$pen.Dispose()
+try {
+  [System.IO.File]::WriteAllBytes((Join-Path $assets 'icon.png'), (ConvertTo-ResizedPng $source 512))
+  [System.IO.File]::WriteAllBytes((Join-Path $webAssets 'ember-lens.png'), (ConvertTo-ResizedPng $source 256))
 
-# Stars with a gentle glow.
-$sizes = @(9.5, 7.5, 10.0, 6.5, 8.0)
-for ($i = 0; $i -lt $points.Count; $i++) {
-  $px = $points[$i][0]
-  $py = $points[$i][1]
-  $starSize = $sizes[$i]
-
-  for ($glow = 5; $glow -ge 1; $glow--) {
-    $glowAlpha = [int](7 * (6 - $glow))
-    $glowBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb($glowAlpha, 155, 107, 255))
-    $glowRadius = $starSize + $glow * 4.2
-    $graphics.FillEllipse($glowBrush, $px - $glowRadius, $py - $glowRadius, $glowRadius * 2, $glowRadius * 2)
-    $glowBrush.Dispose()
+  $sizes = @(16, 20, 24, 32, 40, 48, 64, 128, 256)
+  $images = @()
+  foreach ($size in $sizes) {
+    $images += ,(ConvertTo-ResizedPng $source $size)
   }
 
-  $starBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(250, 238, 228, 255))
-  $graphics.FillEllipse($starBrush, $px - $starSize / 2, $py - $starSize / 2, $starSize, $starSize)
-  $starBrush.Dispose()
+  $output = New-Object System.IO.MemoryStream
+  $writer = New-Object System.IO.BinaryWriter($output)
+  $writer.Write([UInt16]0)
+  $writer.Write([UInt16]1)
+  $writer.Write([UInt16]$sizes.Count)
 
-  if ($i -eq 2) {
-    $rayPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(190, 220, 203, 255), 1.1)
-    $graphics.DrawLine($rayPen, $px - 13, $py, $px + 13, $py)
-    $graphics.DrawLine($rayPen, $px, $py - 13, $px, $py + 13)
-    $rayPen.Dispose()
+  $offset = 6 + (16 * $sizes.Count)
+  for ($i = 0; $i -lt $sizes.Count; $i++) {
+    $size = $sizes[$i]
+    $bytes = $images[$i]
+    $dimension = if ($size -ge 256) { 0 } else { $size }
+    $writer.Write([byte]$dimension)
+    $writer.Write([byte]$dimension)
+    $writer.Write([byte]0)
+    $writer.Write([byte]0)
+    $writer.Write([UInt16]1)
+    $writer.Write([UInt16]32)
+    $writer.Write([UInt32]$bytes.Length)
+    $writer.Write([UInt32]$offset)
+    $offset += $bytes.Length
   }
+  foreach ($bytes in $images) {
+    $writer.Write($bytes)
+  }
+  $writer.Flush()
+  [System.IO.File]::WriteAllBytes((Join-Path $assets 'icon.ico'), $output.ToArray())
+  $writer.Dispose()
+  $output.Dispose()
+  Write-Output "Wrote assets/icon.png, assets/icon.ico ($($sizes.Count) sizes) and src/assets/ember-lens.png"
+} finally {
+  $source.Dispose()
 }
-
-$pngPath = Join-Path $assets 'icon.png'
-$bitmap.Save($pngPath, [System.Drawing.Imaging.ImageFormat]::Png)
-$graphics.Dispose()
-$bitmap.Dispose()
-
-Write-Output "Wrote $pngPath"

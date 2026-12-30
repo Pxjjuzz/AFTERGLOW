@@ -143,6 +143,7 @@ function createSettingsWindow(): BrowserWindow {
     show: false,
     backgroundColor: '#101010',
     title: 'AFTERGLOW V2',
+    icon: asset('icon.png'),
     autoHideMenuBar: true,
     // Native title bars differ across platforms. Windows and Linux can host the
     // traffic-light/overlay controls inside our own chrome; macOS keeps its

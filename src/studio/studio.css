@@ -632,6 +632,15 @@
   color: var(--ink);
 }
 
+.brand-mark {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--hairline);
+  border-radius: 9px;
+  box-shadow: 0 2px 6px -2px rgba(29, 29, 31, 0.22);
+  pointer-events: none;
+}
+
 .brand:hover {
   background: var(--surface-low);
 }
@@ -2444,8 +2453,11 @@
   display: none;
 }
 
-.manual-page .manual-host .setup-header .constellation-mark {
-  display: none;
+.manual-page .manual-host .setup-header .ember-lens-mark {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  box-shadow: 0 12px 26px -16px var(--card-shadow);
 }
 
 .manual-page .manual-host .setup-content {
@@ -2453,7 +2465,16 @@
   max-width: 860px;
   min-height: 100%;
   margin: 0 auto;
-  padding: 26px 32px 28px !important;
+  justify-content: center;
+  padding: 18px 32px 22px !important;
+}
+
+.manual-page .manual-host .setup-header .wordmark {
+  margin-top: 14px;
+}
+
+.manual-page .manual-host .setup-header .tagline {
+  margin-top: 8px;
 }
 
 .manual-page .manual-host .wordmark {
@@ -2946,32 +2967,12 @@
 }
 
 .about-monogram {
-  display: grid;
   width: 44px;
   height: 44px;
   flex: none;
-  place-items: center;
   border: 1px solid var(--hairline);
-  border-radius: 14px;
-  background: var(--surface-low);
-}
-
-.about-monogram span {
-  position: relative;
-  display: block;
-  width: 24px;
-  height: 24px;
-  border: 2px solid var(--ink);
-  border-radius: 50%;
-  opacity: 0.9;
-}
-
-.about-monogram span::after {
-  content: '';
-  position: absolute;
-  inset: 5px;
-  border-radius: 50%;
-  background: var(--ember-spark);
+  border-radius: 13px;
+  box-shadow: 0 6px 14px -8px rgba(29, 29, 31, 0.28);
 }
 
 .about-title {
@@ -3312,6 +3313,12 @@
   .studio-nav button {
     padding: 5px 8px;
     font-size: 11.5px;
+  }
+
+  .brand-mark {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
   }
 
   .brand-version,

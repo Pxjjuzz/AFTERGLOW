@@ -1,6 +1,6 @@
 import type { AppSettings, SelectedFile } from '@shared/ipc';
 import type { ParsedLyrics } from '@/features/lyrics/lrcParser';
-import { ConstellationMark } from './ConstellationMark';
+import { EmberLensMark } from '@/components/brand/EmberLensMark';
 import { DropZone } from './DropZone';
 import { ExperienceOptions } from './ExperienceOptions';
 import { formatBytes } from '@/lib/format';
@@ -61,10 +61,10 @@ export function SetupScreen(props: SetupScreenProps) {
     <div className="setup-scroll" data-testid="setup-screen">
       <div className="titlebar-drag" />
       <div className="setup-shell">
-        <div className="mx-auto flex min-h-full w-full max-w-[800px] flex-col px-6 pb-9 pt-[74px] sm:px-8 sm:pt-[86px]">
+        <div className="setup-content mx-auto flex min-h-full w-full max-w-[800px] flex-col px-6 pb-9 pt-[74px] sm:px-8 sm:pt-[86px]">
           <header className="setup-header flex flex-col items-center text-center">
             <span className="setup-halo" aria-hidden="true" />
-            <ConstellationMark />
+            <EmberLensMark className="setup-mark" />
             <h1 className="wordmark mt-5">AFTERGLOW</h1>
             <p className="tagline mt-3.5">Every song creates its own universe.</p>
             <span className="setup-chip">LOCAL · OFFLINE · FULLSCREEN</span>

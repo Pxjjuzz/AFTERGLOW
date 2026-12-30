@@ -12,6 +12,7 @@ import {
 } from "react";
 import type { DesktopOptions } from "@shared/studio";
 import { App } from "@/app/App";
+import { EmberLensMark } from "@/components/brand/EmberLensMark";
 import { Stage } from "./Stage";
 import { initialLook, readLook, scenes, type Scene, type Look } from "./scenes";
 import { loadLook, lookKey, useDesktop, useSignal } from "./runtime";
@@ -915,6 +916,7 @@ export function Studio() {
           aria-label="AfterGlow V2 home"
           onClick={() => go("Experience")}
         >
+          <EmberLensMark className="brand-mark" />
           <Wordmark />
           <span className="brand-version">V2</span>
         </button>
@@ -1937,9 +1939,7 @@ export function Studio() {
                   id="settings-section-About"
                 >
                   <div className="about-head">
-                    <div className="about-monogram" aria-hidden="true">
-                      <span />
-                    </div>
+                    <EmberLensMark className="about-monogram" />
                     <div className="about-title">
                       <h2>AfterGlow V2</h2>
                       <p>

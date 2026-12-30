@@ -5,6 +5,13 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.12.1] - 2026-12-30
+
+### Changed
+
+- Replaced the app icon with the new Ember Lens mark: a graphite ring enclosing an ember spark and lyric waveform. Updated the Windows installer icon, window/taskbar icon, tray icon and favicon.
+- Added the Ember Lens logo to the app header, Manual Player & Setup screen and About card, replacing the old constellation line mark.
+
 ## [2.12.0] - 2026-12-29
 
 ### Added
