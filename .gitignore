@@ -9,3 +9,13 @@ test-results/
 Thumbs.db
 *.dmg
 dist/
+
+# Android build output and machine-specific toolchain paths
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/captures/
+*.apk

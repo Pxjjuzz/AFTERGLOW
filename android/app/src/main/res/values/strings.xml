@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AfterGlow</string>
+    <string name="wallpaper_label">AfterGlow</string>
+    <string name="wallpaper_description">Scenes that follow what you are listening to. Colours come from the album art of the current track.</string>
+    <string name="media_listener_label">AfterGlow now playing</string>
+</resources>
