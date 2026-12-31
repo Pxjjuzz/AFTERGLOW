@@ -4,6 +4,7 @@ import android.service.notification.NotificationListenerService
 import android.util.Log
 import dev.afterglow.wallpaper.lyrics.LyricTimeline
 import dev.afterglow.wallpaper.lyrics.LrcRepository
+import dev.afterglow.wallpaper.state.PaletteExtractor
 import dev.afterglow.wallpaper.state.SharedState
 import dev.afterglow.wallpaper.state.TrackInfo
 import kotlinx.coroutines.CoroutineScope
